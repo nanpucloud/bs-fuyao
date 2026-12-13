@@ -1,0 +1,6 @@
+bs-fuyao-engine
+Copyright 2026 铂书 contributors
+
+本项目的 HTTP 引擎移植自 protocol-fuyao（Apache-2.0），
+来源：铂书 native vendor 仓 backend/crates-rs，固定 commit a6643ef14。
+移植范围：GET + X-api-key + 两步信封 + 15 QPS 串行闸 + 可重试错误码退避。
