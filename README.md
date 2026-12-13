@@ -69,11 +69,19 @@ EOF
 
 release 二进制约 3.9 MB，低于插件包单文件 50 MB 上限。
 
+## 版本管理
+
+- 单一真源是 `Cargo.toml` 的 `version`；`--version`、`manifest.proposed.json`、`CHANGELOG.md`
+  与 git tag 由 `tests/version.rs` 机检，不一致即 `cargo test` 变红。
+- 发布用 `scripts/release.sh`（测试 → release 构建 → `dist/` 打包 + `SHA256SUMS` → annotated tag）；
+  签名必须离线人工完成，脚本不接触私钥。
+- 版本规则、兼容矩阵、升级/回滚流程见 `docs/版本策略-v1.md`。
+
 ## 与铂书的接线（未完成，分两块）
 
 1. **编译型泳道**：`manifest` 用 `abi: "compiled"` + `entry` 指向二进制 + `sandbox` 声明；
    安装器验签覆盖二进制字节，装载器 spawn 二进制并喂 JSON。当前铂书对 `compiled`
-   一律 `LANE_UNSUPPORTED`（`src/boshu/plugins/context.py`），且安装器只认 `plugin.py`。
+   一律 `LANE_UNSUPPORTED`（`src/boshu/plugins/context.py:274`），且安装器只认 `plugin.py`。
 2. **数据源 ABI v2**：当前数据页只传 `{action, domain, as_of}`；需要加 `symbols` 与 `config`，
    并给官方编译插件一条密钥通道（建议内核从 secrets 注入环境变量，记为 SEC-4 官方档例外）。
 
