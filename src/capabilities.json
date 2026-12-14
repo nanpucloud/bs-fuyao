@@ -1,0 +1,3262 @@
+[
+ {
+  "id": "@a-share-index/baseinfo/new-concepts",
+  "endpoint": "/api/a-share-index/baseinfo/new-concepts",
+  "domain": "index",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "@a-share-index/capital-flow/intraday",
+  "endpoint": "/api/a-share-index/capital-flow/intraday",
+  "domain": "index",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "a-share-index/catalog/ths-index-list",
+  "endpoint": "/api/a-share-index/catalog/ths-index-list",
+  "domain": "index",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "tag",
+    "source": "config.tag|"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share-index/constituents/ths-index-list-by-stock",
+  "endpoint": "/api/a-share-index/constituents/ths-index-list-by-stock",
+  "domain": "index",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "type",
+    "source": "config.type|"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share-index/constituents/ths-stock-list",
+  "endpoint": "/api/a-share-index/constituents/ths-stock-list",
+  "domain": "index",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share-index/prices/historical",
+  "endpoint": "/api/a-share-index/prices/historical",
+  "domain": "index",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "interval",
+    "source": "const:1d"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "close_price",
+   "fields": [
+    "open_price",
+    "high_price",
+    "low_price",
+    "volume",
+    "turnover"
+   ]
+  }
+ },
+ {
+  "id": "a-share-index/prices/historical-batch",
+  "endpoint": "/api/a-share-index/prices/historical-batch",
+  "domain": "index",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   },
+   {
+    "name": "interval",
+    "source": "const:1d"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   }
+  ],
+  "rows": {
+   "kind": "batch",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "close_price",
+   "fields": [
+    "open_price",
+    "high_price",
+    "low_price",
+    "volume",
+    "turnover"
+   ]
+  }
+ },
+ {
+  "id": "a-share-index/prices/snapshot",
+  "endpoint": "/api/a-share-index/prices/snapshot",
+  "domain": "index",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols_optional"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "last_price",
+   "fields": [
+    "price_change",
+    "price_change_ratio_pct",
+    "open_price",
+    "high_price",
+    "low_price",
+    "prev_price",
+    "volume",
+    "turnover"
+   ]
+  }
+ },
+ {
+  "id": "a-share/auction/short-term-benchmark",
+  "endpoint": "/api/a-share/auction/short-term-benchmark",
+  "domain": "market",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "auction_pct",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/auction/snapshot",
+  "endpoint": "/api/a-share/auction/snapshot",
+  "domain": "market",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   },
+   {
+    "name": "stage",
+    "source": "config.stage|final"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "last_price",
+   "fields": [
+    "auction_price",
+    "auction_pct",
+    "auction_volume",
+    "auction_amount",
+    "auction_unmatched",
+    "auction_turnover_pct",
+    "auction_yesterday_ratio_pct",
+    "auction_volume_ratio",
+    "pre_close_price",
+    "open_price",
+    "float_market_cap"
+   ]
+  }
+ },
+ {
+  "id": "a-share/calendar/trading-days",
+  "endpoint": "/api/a-share/calendar/trading-days",
+  "domain": "market",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "start_date",
+    "source": "window_start_compact"
+   },
+   {
+    "name": "end_date",
+    "source": "window_end_compact"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "date_ms",
+   "fields": []
+  }
+ },
+ {
+  "id": "@a-share/capital-flow/historical",
+  "endpoint": "/api/a-share/capital-flow/historical",
+  "domain": "market",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "@a-share/capital-flow/intraday",
+  "endpoint": "/api/a-share/capital-flow/intraday",
+  "domain": "market",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "@a-share/capital-flow/snapshot",
+  "endpoint": "/api/a-share/capital-flow/snapshot",
+  "domain": "market",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "a-share/corporate-actions/adjustment-factors",
+  "endpoint": "/api/a-share/corporate-actions/adjustment-factors",
+  "domain": "corporate_action",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "from",
+    "source": "window_start_date"
+   },
+   {
+    "name": "to",
+    "source": "window_end_date"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "ticker",
+   "time": "ex_date_ms",
+   "value": "ex_date_ms",
+   "fields": [
+    "dividend_per_share",
+    "per_share_bonus"
+   ]
+  }
+ },
+ {
+  "id": "a-share/financials/balance-sheets",
+  "endpoint": "/api/a-share/financials/balance-sheets",
+  "domain": "fundamental",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "period",
+    "source": "config.period|annual"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|4"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "report_date_ms",
+   "value": "assets_total",
+   "fields": [
+    "fiscal_year",
+    "period_end_ms",
+    "total_current_assets",
+    "non_current_nets_total",
+    "cash",
+    "accounts_receivable",
+    "total_debt",
+    "holder_equity_total"
+   ]
+  }
+ },
+ {
+  "id": "a-share/financials/balance-sheets-batch",
+  "endpoint": "/api/a-share/financials/balance-sheets-batch",
+  "domain": "fundamental",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   },
+   {
+    "name": "period",
+    "source": "config.period|annual"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|4"
+   }
+  ],
+  "rows": {
+   "kind": "batch",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "report_date_ms",
+   "value": "assets_total",
+   "fields": [
+    "fiscal_year",
+    "period_end_ms",
+    "total_current_assets",
+    "non_current_nets_total",
+    "cash",
+    "accounts_receivable",
+    "total_debt",
+    "holder_equity_total"
+   ]
+  }
+ },
+ {
+  "id": "a-share/financials/cash-flow-statements",
+  "endpoint": "/api/a-share/financials/cash-flow-statements",
+  "domain": "fundamental",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "period",
+    "source": "config.period|annual"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|4"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "report_date_ms",
+   "value": "act_cash_flow_net",
+   "fields": [
+    "fiscal_year",
+    "period_end_ms",
+    "invest_cash_flow_net",
+    "financing_cash_flow_net",
+    "pay_fixed_assets_etc_cash",
+    "pay_dividends_profits_interest_cash",
+    "cash_equivalents_net_addition"
+   ]
+  }
+ },
+ {
+  "id": "a-share/financials/cash-flow-statements-batch",
+  "endpoint": "/api/a-share/financials/cash-flow-statements-batch",
+  "domain": "fundamental",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   },
+   {
+    "name": "period",
+    "source": "config.period|annual"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|4"
+   }
+  ],
+  "rows": {
+   "kind": "batch",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "report_date_ms",
+   "value": "act_cash_flow_net",
+   "fields": [
+    "fiscal_year",
+    "period_end_ms",
+    "invest_cash_flow_net",
+    "financing_cash_flow_net",
+    "pay_fixed_assets_etc_cash",
+    "pay_dividends_profits_interest_cash",
+    "cash_equivalents_net_addition"
+   ]
+  }
+ },
+ {
+  "id": "a-share/financials/income-statements",
+  "endpoint": "/api/a-share/financials/income-statements",
+  "domain": "fundamental",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "period",
+    "source": "config.period|annual"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|4"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "report_date_ms",
+   "value": "net_profit",
+   "fields": [
+    "fiscal_year",
+    "period_end_ms",
+    "operating_income",
+    "operating_costs",
+    "operating_expenses",
+    "sales_fee",
+    "manage_fee",
+    "research_and_development_expenses",
+    "operating_profit",
+    "interest_expenses",
+    "profit_total",
+    "income_tax_expense",
+    "parent_holder_net_profit",
+    "basic_eps"
+   ]
+  }
+ },
+ {
+  "id": "a-share/financials/income-statements-batch",
+  "endpoint": "/api/a-share/financials/income-statements-batch",
+  "domain": "fundamental",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   },
+   {
+    "name": "period",
+    "source": "config.period|annual"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|4"
+   }
+  ],
+  "rows": {
+   "kind": "batch",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "report_date_ms",
+   "value": "net_profit",
+   "fields": [
+    "fiscal_year",
+    "period_end_ms",
+    "operating_income",
+    "operating_costs",
+    "operating_expenses",
+    "sales_fee",
+    "manage_fee",
+    "research_and_development_expenses",
+    "operating_profit",
+    "interest_expenses",
+    "profit_total",
+    "income_tax_expense",
+    "parent_holder_net_profit",
+    "basic_eps"
+   ]
+  }
+ },
+ {
+  "id": "a-share/financials/indicators",
+  "endpoint": "/api/a-share/financials/indicators",
+  "domain": "fundamental",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "report",
+    "source": "config.report|"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/high-frequency/historical",
+  "endpoint": "/api/a-share/high-frequency/historical",
+  "domain": "tick",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "interval",
+    "source": "const:1d"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "date_ms",
+   "fields": [
+    "hf_direction",
+    "hf_participation"
+   ]
+  }
+ },
+ {
+  "id": "a-share/high-frequency/intraday",
+  "endpoint": "/api/a-share/high-frequency/intraday",
+  "domain": "tick",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "date_ms",
+   "fields": [
+    "hf_direction"
+   ]
+  }
+ },
+ {
+  "id": "a-share/ipo/calendar-list",
+  "endpoint": "/api/a-share/ipo/calendar-list",
+  "domain": "market",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "market",
+    "source": "config.market|sh_sz"
+   },
+   {
+    "name": "status",
+    "source": "config.status|subscribable"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "issue_price",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/prices/historical",
+  "endpoint": "/api/a-share/prices/historical",
+  "domain": "daily",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "interval",
+    "source": "const:1d"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   },
+   {
+    "name": "adjust",
+    "source": "adjust"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "close_price",
+   "fields": [
+    "open_price",
+    "high_price",
+    "low_price",
+    "volume",
+    "turnover"
+   ]
+  }
+ },
+ {
+  "id": "a-share/prices/historical-batch",
+  "endpoint": "/api/a-share/prices/historical-batch",
+  "domain": "daily",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   },
+   {
+    "name": "interval",
+    "source": "const:1d"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   },
+   {
+    "name": "adjust",
+    "source": "adjust"
+   }
+  ],
+  "rows": {
+   "kind": "batch",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "close_price",
+   "fields": [
+    "open_price",
+    "high_price",
+    "low_price",
+    "volume",
+    "turnover"
+   ]
+  }
+ },
+ {
+  "id": "a-share/prices/snapshot",
+  "endpoint": "/api/a-share/prices/snapshot",
+  "domain": "daily",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols_optional"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "last_price",
+   "fields": [
+    "volume",
+    "turnover",
+    "price_change",
+    "price_change_ratio_pct",
+    "open_price",
+    "high_price",
+    "low_price",
+    "prev_price"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/abnormal-monitor-list",
+  "endpoint": "/api/a-share/special-data/abnormal-monitor-list",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "state",
+    "source": "config.state|all"
+   },
+   {
+    "name": "page",
+    "source": "config.page|1"
+   },
+   {
+    "name": "size",
+    "source": "config.size|100"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "start_date_ms",
+   "value": "presence",
+   "fields": [
+    "end_date_ms",
+    "monitor_type"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/anomaly-analysis-list",
+  "endpoint": "/api/a-share/special-data/anomaly-analysis-list",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "tag_codes",
+    "source": "config.tag_codes|"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/special-data/anomaly-analysis-stock",
+  "endpoint": "/api/a-share/special-data/anomaly-analysis-stock",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/special-data/auction-opportunity-dates",
+  "endpoint": "/api/a-share/special-data/auction-opportunity-dates",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/special-data/auction-stock-opportunities",
+  "endpoint": "/api/a-share/special-data/auction-stock-opportunities",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date",
+    "source": "as_of_date"
+   },
+   {
+    "name": "page",
+    "source": "config.page|1"
+   },
+   {
+    "name": "size",
+    "source": "config.size|100"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "bid_price",
+   "fields": [
+    "warn_timestamp",
+    "bid_change_ratio",
+    "bid_amount",
+    "previous_amount",
+    "bid_volume",
+    "previous_volume"
+   ]
+  }
+ },
+ {
+  "id": "@a-share/special-data/chip-shape-dates",
+  "endpoint": "/api/a-share/special-data/chip-shape-dates",
+  "domain": "special_data",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "@a-share/special-data/chip-shape-stocks",
+  "endpoint": "/api/a-share/special-data/chip-shape-stocks",
+  "domain": "special_data",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "a-share/special-data/dragon-tiger-department-classic-record",
+  "endpoint": "/api/a-share/special-data/dragon-tiger-department-classic-record",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "department_id",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/special-data/dragon-tiger-department-history",
+  "endpoint": "/api/a-share/special-data/dragon-tiger-department-history",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "department_id",
+    "source": "symbol"
+   },
+   {
+    "name": "page",
+    "source": "config.page|1"
+   },
+   {
+    "name": "size",
+    "source": "config.size|100"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "trade_date",
+   "value": "net_buy_amount",
+   "fields": [
+    "change_ratio",
+    "rank_type"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/dragon-tiger-list",
+  "endpoint": "/api/a-share/special-data/dragon-tiger-list",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "board_type",
+    "source": "config.board_type|all"
+   },
+   {
+    "name": "date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "list",
+   "list_key": "stock_items",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "net_value",
+   "fields": [
+    "change",
+    "net_rate",
+    "buy_value",
+    "sell_value",
+    "hot_rank",
+    "range_days",
+    "org_net_value",
+    "org_net_rate",
+    "org_buy_num",
+    "org_sell_num"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/dragon-tiger-stock-institution",
+  "endpoint": "/api/a-share/special-data/dragon-tiger-stock-institution",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "date",
+    "source": "as_of_date"
+   },
+   {
+    "name": "range_days",
+    "source": "config.range_days|30"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "start_date",
+   "value": "range_days",
+   "fields": [
+    "org_buy_value",
+    "org_sell_value",
+    "org_net_value",
+    "org_buy_num",
+    "org_sell_num",
+    "org_net_rate"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/hot-stock-list",
+  "endpoint": "/api/a-share/special-data/hot-stock-list",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "period",
+    "source": "config.period|day"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|100"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "rank",
+   "fields": [
+    "rank_change"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/hot-stock-list-history",
+  "endpoint": "/api/a-share/special-data/hot-stock-list-history",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "rank",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/special-data/hot-stock-rank-trend",
+  "endpoint": "/api/a-share/special-data/hot-stock-rank-trend",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "start_date",
+    "source": "window_start_compact"
+   },
+   {
+    "name": "end_date",
+    "source": "window_end_compact"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "date_ms",
+   "value": "rank",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/special-data/limit-break-pool",
+  "endpoint": "/api/a-share/special-data/limit-break-pool",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date_ms",
+    "source": "as_of_ms"
+   },
+   {
+    "name": "page",
+    "source": "config.page|1"
+   },
+   {
+    "name": "size",
+    "source": "config.size|100"
+   },
+   {
+    "name": "sort_field",
+    "source": "config.sort_field|open_times"
+   },
+   {
+    "name": "sort_dir",
+    "source": "config.sort_dir|desc"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "last_price",
+   "fields": [
+    "price_change_ratio_pct",
+    "open_times",
+    "turnover_ratio_pct",
+    "turnover"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/limit-down-pool",
+  "endpoint": "/api/a-share/special-data/limit-down-pool",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date_ms",
+    "source": "as_of_ms"
+   },
+   {
+    "name": "page",
+    "source": "config.page|1"
+   },
+   {
+    "name": "size",
+    "source": "config.size|100"
+   },
+   {
+    "name": "sort_field",
+    "source": "config.sort_field|turnover_ratio_pct"
+   },
+   {
+    "name": "sort_dir",
+    "source": "config.sort_dir|desc"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "last_price",
+   "fields": [
+    "price_change_ratio_pct",
+    "turnover_ratio_pct"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/limit-up-ladder",
+  "endpoint": "/api/a-share/special-data/limit-up-ladder",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "a-share/special-data/limit-up-pool",
+  "endpoint": "/api/a-share/special-data/limit-up-pool",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date_ms",
+    "source": "as_of_ms"
+   },
+   {
+    "name": "page",
+    "source": "config.page|1"
+   },
+   {
+    "name": "size",
+    "source": "config.size|100"
+   },
+   {
+    "name": "sort_field",
+    "source": "config.sort_field|continue_day_cnt"
+   },
+   {
+    "name": "sort_dir",
+    "source": "config.sort_dir|desc"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "last_price",
+   "fields": [
+    "price_change_ratio_pct",
+    "open_times",
+    "continue_day_cnt",
+    "seal_money",
+    "max_seal_money"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/limit-up-statistics",
+  "endpoint": "/api/a-share/special-data/limit-up-statistics",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "timestamp",
+   "value": "seal_rate",
+   "fields": [
+    "open_stock_count",
+    "limit_up_stock_count",
+    "touched_limit_up_stock_count"
+   ]
+  }
+ },
+ {
+  "id": "a-share/special-data/skyrocket-list",
+  "endpoint": "/api/a-share/special-data/skyrocket-list",
+  "domain": "special_data",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "period",
+    "source": "config.period|day"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|100"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "rank",
+   "fields": [
+    "rank_change"
+   ]
+  }
+ },
+ {
+  "id": "@a-share/special-data/turnover-prediction-snapshot",
+  "endpoint": "/api/a-share/special-data/turnover-prediction-snapshot",
+  "domain": "special_data",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "a-share/valuations/snapshot",
+  "endpoint": "/api/a-share/valuations/snapshot",
+  "domain": "fundamental",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "pe_ttm",
+   "fields": [
+    "pe_mrq",
+    "pb_mrq",
+    "ps_ttm",
+    "pcf_ttm"
+   ]
+  }
+ },
+ {
+  "id": "dump/market-dumps",
+  "endpoint": "/api/dump/market-dumps/",
+  "domain": "dump",
+  "status": "pending",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "dump/market-dumps/adjustment-factors/download-url",
+  "endpoint": "/api/dump/market-dumps/adjustment-factors/download-url",
+  "domain": "dump",
+  "status": "pending",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "dump/market-dumps/daily-k-10d/download-url",
+  "endpoint": "/api/dump/market-dumps/daily-k-10d/download-url",
+  "domain": "dump",
+  "status": "pending",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "dump/market-dumps/daily-k/download-url",
+  "endpoint": "/api/dump/market-dumps/daily-k/download-url",
+  "domain": "dump",
+  "status": "pending",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "fund/backtest/indicators",
+  "endpoint": "/api/fund/backtest/indicators",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "root",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "id",
+   "fields": [
+    "type",
+    "value_kind"
+   ]
+  }
+ },
+ {
+  "id": "fund/backtest/result",
+  "endpoint": "/api/fund/backtest/result",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "buy_conditions",
+    "source": "config.buy_conditions|"
+   },
+   {
+    "name": "sell_conditions",
+    "source": "config.sell_conditions|"
+   },
+   {
+    "name": "buy_frequency_type",
+    "source": "config.buy_frequency_type|"
+   },
+   {
+    "name": "max_buy_times",
+    "source": "config.max_buy_times|"
+   },
+   {
+    "name": "per_buy_amount",
+    "source": "config.per_buy_amount|"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "presence",
+   "fields": [
+    "trade_count"
+   ]
+  }
+ },
+ {
+  "id": "fund/companies/detail",
+  "endpoint": "/api/fund/companies/detail",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "company_id",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "company_id",
+   "time": "as_of",
+   "value": "established_date_ms",
+   "fields": [
+    "fund_count",
+    "scale"
+   ]
+  }
+ },
+ {
+  "id": "fund/corporate-actions/dividends",
+  "endpoint": "/api/fund/corporate-actions/dividends",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "publish_date_ms",
+   "value": "per_ten_cash_before_tax",
+   "fields": [
+    "per_ten_cash_after_tax",
+    "registration_date_ms",
+    "ex_dividend_date_ms",
+    "payment_date_ms",
+    "reinvestment_date_ms",
+    "profit_base_date_ms",
+    "in_dividend_date_ms"
+   ]
+  }
+ },
+ {
+  "id": "fund/diagnostics/detail",
+  "endpoint": "/api/fund/diagnostics/detail",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "@fund/etf-flow/net-inflow-historical",
+  "endpoint": "/api/fund/etf-flow/net-inflow-historical",
+  "domain": "fund",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "fund/financials/balance-sheets",
+  "endpoint": "/api/fund/financials/balance-sheets",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "publish_date_ms",
+   "value": "total_assets",
+   "fields": [
+    "start_date_ms",
+    "end_date_ms",
+    "total_liability",
+    "owner_total_equity",
+    "liability_and_owner_equity"
+   ]
+  }
+ },
+ {
+  "id": "fund/financials/income-statements",
+  "endpoint": "/api/fund/financials/income-statements",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "publish_date_ms",
+   "value": "net_profit",
+   "fields": [
+    "start_date_ms",
+    "end_date_ms",
+    "total_income",
+    "total_fee",
+    "total_profit"
+   ]
+  }
+ },
+ {
+  "id": "fund/financials/indicators",
+  "endpoint": "/api/fund/financials/indicators",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "publish_date_ms",
+   "value": "start_date_ms",
+   "fields": [
+    "end_date_ms",
+    "distribution_profit",
+    "current_profit",
+    "share_nav",
+    "nav_rate"
+   ]
+  }
+ },
+ {
+  "id": "fund/holders/detail",
+  "endpoint": "/api/fund/holders/detail",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "merge_scope",
+    "source": "config.merge_scope|"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "report_date_ms",
+   "value": "report_date_ms",
+   "fields": [
+    "ins_position",
+    "holder_amount",
+    "avg_holder_share",
+    "psnl_rate",
+    "mgmt_staff_hold_rate"
+   ]
+  }
+ },
+ {
+  "id": "fund/holders/top",
+  "endpoint": "/api/fund/holders/top",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|10"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "holder_id",
+   "time": "report_date_ms",
+   "value": "rank",
+   "fields": [
+    "hold_share",
+    "hold_rate_pct",
+    "publish_date_ms"
+   ]
+  }
+ },
+ {
+  "id": "fund/managers/detail",
+  "endpoint": "/api/fund/managers/detail",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "manager_id",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "company_id",
+   "time": "as_of",
+   "value": "annual_return_pct",
+   "fields": [
+    "maximum_return_pct"
+   ]
+  }
+ },
+ {
+  "id": "fund/managers/experience",
+  "endpoint": "/api/fund/managers/experience",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "manager_id",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "fund/managers/investment-style",
+  "endpoint": "/api/fund/managers/investment-style",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "manager_id",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "fund/managers/performance",
+  "endpoint": "/api/fund/managers/performance",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "manager_id",
+    "source": "symbol"
+   },
+   {
+    "name": "range",
+    "source": "config.range|"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "date_ms",
+   "fields": [
+    "manager_return_pct",
+    "peer_return_pct",
+    "benchmark_return_pct"
+   ]
+  }
+ },
+ {
+  "id": "fund/market/historical",
+  "endpoint": "/api/fund/market/historical",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "interval",
+    "source": "const:1d"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "close_price",
+   "fields": [
+    "volume",
+    "turnover",
+    "open_price",
+    "high_price",
+    "low_price"
+   ]
+  }
+ },
+ {
+  "id": "fund/market/historical-batch",
+  "endpoint": "/api/fund/market/historical-batch",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   },
+   {
+    "name": "interval",
+    "source": "const:1d"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   }
+  ],
+  "rows": {
+   "kind": "batch",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "close_price",
+   "fields": [
+    "volume",
+    "turnover",
+    "open_price",
+    "high_price",
+    "low_price"
+   ]
+  }
+ },
+ {
+  "id": "fund/market/snapshot",
+  "endpoint": "/api/fund/market/snapshot",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "last_price",
+   "fields": [
+    "open_price",
+    "high_price",
+    "low_price",
+    "prev_price",
+    "price_change_ratio_pct",
+    "price_change",
+    "volume",
+    "turnover",
+    "price_amplitude_ratio_pct",
+    "turnover_ratio_pct"
+   ]
+  }
+ },
+ {
+  "id": "fund/news/article-list",
+  "endpoint": "/api/fund/news/article-list",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|20"
+   },
+   {
+    "name": "offset",
+    "source": "config.offset|0"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "publish_time_ms",
+   "value": "publish_time_ms",
+   "fields": []
+  }
+ },
+ {
+  "id": "fund/offerings/list",
+  "endpoint": "/api/fund/offerings/list",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "subscribe",
+    "source": "config.subscribe|"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "subscription_start_ms",
+   "fields": [
+    "subscription_end_ms"
+   ]
+  }
+ },
+ {
+  "id": "fund/performance/drawdowns",
+  "endpoint": "/api/fund/performance/drawdowns",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "week",
+   "fields": [
+    "month",
+    "tmonth",
+    "hyear",
+    "year",
+    "twoyear",
+    "tyear",
+    "fyear",
+    "nowyear",
+    "now"
+   ]
+  }
+ },
+ {
+  "id": "fund/performance/indicators-historical",
+  "endpoint": "/api/fund/performance/indicators-historical",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date_ms",
+   "value": "date_ms",
+   "fields": [
+    "rsi_pct",
+    "donchian_channel",
+    "track_index_pe_ttm_five_year_percentile"
+   ]
+  }
+ },
+ {
+  "id": "fund/performance/nav",
+  "endpoint": "/api/fund/performance/nav",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "range",
+    "source": "config.range|"
+   },
+   {
+    "name": "nav_type",
+    "source": "config.nav_type|unit,adj"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "nav_date",
+   "value": "unit_nav",
+   "fields": [
+    "adj_nav"
+   ]
+  }
+ },
+ {
+  "id": "fund/performance/nav-snapshot",
+  "endpoint": "/api/fund/performance/nav-snapshot",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscodes",
+    "source": "symbols"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "unit_nav",
+   "fields": [
+    "adj_nav"
+   ]
+  }
+ },
+ {
+  "id": "fund/performance/returns",
+  "endpoint": "/api/fund/performance/returns",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "return_month",
+   "fields": [
+    "return_tmonth",
+    "return_hyear",
+    "return_year",
+    "return_tyear",
+    "return_fyear",
+    "return_nowyear",
+    "return_now"
+   ]
+  }
+ },
+ {
+  "id": "fund/portfolio/asset-allocation",
+  "endpoint": "/api/fund/portfolio/asset-allocation",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "report_date_ms",
+   "value": "report_date_ms",
+   "fields": [
+    "stock_ratio_pct",
+    "bond_ratio_pct",
+    "deposit_ratio_pct",
+    "other_ratio_pct"
+   ]
+  }
+ },
+ {
+  "id": "fund/portfolio/bond-history",
+  "endpoint": "/api/fund/portfolio/bond-history",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "report_type",
+    "source": "config.report_type|"
+   },
+   {
+    "name": "end_date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "end_date_ms",
+   "value": "rank",
+   "fields": [
+    "hold_ratio",
+    "market_value",
+    "period_increase_pct"
+   ]
+  }
+ },
+ {
+  "id": "fund/portfolio/bond-report-dates",
+  "endpoint": "/api/fund/portfolio/bond-report-dates",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "report_type",
+    "source": "config.report_type|"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "start_date_ms",
+   "value": "start_date_ms",
+   "fields": [
+    "end_date_ms"
+   ]
+  }
+ },
+ {
+  "id": "fund/portfolio/holdings",
+  "endpoint": "/api/fund/portfolio/holdings",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "end_date_ms",
+   "value": "hold_ratio",
+   "fields": [
+    "position_capital",
+    "position_count",
+    "security_market_value_rate_pct",
+    "period_increase_rate_pct",
+    "investment_rank"
+   ]
+  }
+ },
+ {
+  "id": "fund/portfolio/industry-allocation",
+  "endpoint": "/api/fund/portfolio/industry-allocation",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "report_period",
+   "value": "ratio_pct",
+   "fields": []
+  }
+ },
+ {
+  "id": "fund/portfolio/stock-history",
+  "endpoint": "/api/fund/portfolio/stock-history",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "report_type",
+    "source": "config.report_type|"
+   },
+   {
+    "name": "end_date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "end_date_ms",
+   "value": "rank",
+   "fields": [
+    "hold_ratio",
+    "market_value",
+    "period_increase_pct"
+   ]
+  }
+ },
+ {
+  "id": "fund/portfolio/stock-report-dates",
+  "endpoint": "/api/fund/portfolio/stock-report-dates",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "report_type",
+    "source": "config.report_type|"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "start_date_ms",
+   "value": "start_date_ms",
+   "fields": [
+    "end_date_ms"
+   ]
+  }
+ },
+ {
+  "id": "fund/profile/detail",
+  "endpoint": "/api/fund/profile/detail",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "unit_nav",
+   "fields": [
+    "estab_date",
+    "fund_scale"
+   ]
+  }
+ },
+ {
+  "id": "fund/quota/list",
+  "endpoint": "/api/fund/quota/list",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "tab",
+    "source": "config.tab|[\"remen\"]"
+   },
+   {
+    "name": "buy",
+    "source": "config.buy|"
+   }
+  ],
+  "rows": {
+   "kind": "nested",
+   "list_key": "sub_tab",
+   "nested_key": "fund_list",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "quota",
+   "fields": [
+    "year"
+   ]
+  }
+ },
+ {
+  "id": "fund/quota/summary",
+  "endpoint": "/api/fund/quota/summary",
+  "domain": "fund",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "tab",
+    "source": "config.tab|[\"remen\"]"
+   }
+  ],
+  "rows": {
+   "kind": "root",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "total_limit",
+   "fields": [
+    "unlimited",
+    "total",
+    "buy"
+   ]
+  }
+ },
+ {
+  "id": "futures/basis/historical",
+  "endpoint": "/api/futures/basis/historical",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "spot_indicator_id",
+    "source": "config.spot_indicator_id|"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date",
+   "value": "close_price",
+   "fields": [
+    "spot_price",
+    "converted_spot_price",
+    "settle_price",
+    "close_basis",
+    "settle_basis",
+    "close_basis_rate",
+    "settle_basis_rate"
+   ]
+  }
+ },
+ {
+  "id": "futures/basis/main-continuous-latest",
+  "endpoint": "/api/futures/basis/main-continuous-latest",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "updated_at",
+   "value": "close_price",
+   "fields": [
+    "spot_price",
+    "converted_spot_price",
+    "settle_price",
+    "close_basis",
+    "settle_basis",
+    "close_basis_rate",
+    "settle_basis_rate"
+   ]
+  }
+ },
+ {
+  "id": "futures/calendar/session-timeline",
+  "endpoint": "/api/futures/calendar/session-timeline",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "futures/calendar/trading-schedule",
+  "endpoint": "/api/futures/calendar/trading-schedule",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "start_date",
+    "source": "window_start_compact"
+   },
+   {
+    "name": "end_date",
+    "source": "window_end_compact"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "futures/contracts/commodity-index-list",
+  "endpoint": "/api/futures/contracts/commodity-index-list",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "end_date",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "futures/contracts/detail",
+  "endpoint": "/api/futures/contracts/detail",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "timestamp",
+   "value": "timestamp",
+   "fields": []
+  }
+ },
+ {
+  "id": "futures/contracts/list",
+  "endpoint": "/api/futures/contracts/list",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "limit",
+    "source": "config.limit|100"
+   },
+   {
+    "name": "offset",
+    "source": "config.offset|0"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "end_date",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "futures/contracts/main-continuous-list",
+  "endpoint": "/api/futures/contracts/main-continuous-list",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": [
+    "minute_visit_count",
+    "kline_visit_count"
+   ]
+  }
+ },
+ {
+  "id": "futures/contracts/main-list",
+  "endpoint": "/api/futures/contracts/main-list",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "end_date",
+   "value": "margin_rate",
+   "fields": [
+    "list_date",
+    "last_trade_date",
+    "last_delivery_date"
+   ]
+  }
+ },
+ {
+  "id": "futures/contracts/secondary-main-list",
+  "endpoint": "/api/futures/contracts/secondary-main-list",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "list",
+   "list_key": "item",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "@futures/fundamentals/indicators-historical",
+  "endpoint": "/api/futures/fundamentals/indicators-historical",
+  "domain": "futures",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "futures/positions/company-list",
+  "endpoint": "/api/futures/positions/company-list",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "company_id",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "futures/positions/company-variety-daily",
+  "endpoint": "/api/futures/positions/company-variety-daily",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date",
+    "source": "as_of_date"
+   },
+   {
+    "name": "varieties",
+    "source": "symbols"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "variety_code",
+   "time": "date",
+   "value": "net_position",
+   "fields": [
+    "volume",
+    "volume_change",
+    "long_position",
+    "long_position_change",
+    "short_position",
+    "short_position_change",
+    "net_position_change"
+   ]
+  }
+ },
+ {
+  "id": "futures/positions/contract-daily",
+  "endpoint": "/api/futures/positions/contract-daily",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "variety",
+    "source": "config.variety|"
+   },
+   {
+    "name": "date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "list",
+   "list_key": "position_item",
+   "symbol": "thscode",
+   "time": "date",
+   "value": "net_position",
+   "fields": [
+    "volume",
+    "volume_change",
+    "long_position",
+    "long_position_change",
+    "short_position",
+    "short_position_change",
+    "net_position_change"
+   ]
+  }
+ },
+ {
+  "id": "futures/positions/contract-historical",
+  "endpoint": "/api/futures/positions/contract-historical",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "variety",
+    "source": "config.variety|"
+   },
+   {
+    "name": "company",
+    "source": "config.company|"
+   },
+   {
+    "name": "start_date",
+    "source": "window_start_compact"
+   }
+  ],
+  "rows": {
+   "kind": "list",
+   "list_key": "position_item",
+   "symbol": "thscode",
+   "time": "date",
+   "value": "net_position",
+   "fields": [
+    "volume",
+    "volume_change",
+    "long_position",
+    "long_position_change",
+    "short_position",
+    "short_position_change",
+    "net_position_change"
+   ]
+  }
+ },
+ {
+  "id": "futures/positions/variety-daily",
+  "endpoint": "/api/futures/positions/variety-daily",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "date",
+    "source": "as_of_date"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "variety_code",
+   "time": "date",
+   "value": "net_position",
+   "fields": [
+    "volume",
+    "volume_change",
+    "long_position",
+    "long_position_change",
+    "short_position",
+    "short_position_change",
+    "net_position_change",
+    "twenty_day_avg_price",
+    "main_close_price",
+    "index_close_price",
+    "main_settle_price",
+    "main_change_ratio"
+   ]
+  }
+ },
+ {
+  "id": "futures/prices/daily",
+  "endpoint": "/api/futures/prices/daily",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   },
+   {
+    "name": "time_period",
+    "source": "const:day_1"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "timestamp",
+   "value": "close_price",
+   "fields": [
+    "open_price",
+    "high_price",
+    "low_price",
+    "volume",
+    "turnover",
+    "open_interest"
+   ]
+  }
+ },
+ {
+  "id": "futures/prices/intraday",
+  "endpoint": "/api/futures/prices/intraday",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "session",
+    "source": "config.session|"
+   },
+   {
+    "name": "trade_date",
+    "source": "as_of_compact"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "timestamp",
+   "value": "price",
+   "fields": [
+    "volume",
+    "turnover"
+   ]
+  }
+ },
+ {
+  "id": "futures/varieties/list",
+  "endpoint": "/api/futures/varieties/list",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "variety_code",
+   "time": "as_of",
+   "value": "trade_amount",
+   "fields": [
+    "margin_rate",
+    "price_coefficient",
+    "tick_size",
+    "contract_multiplier"
+   ]
+  }
+ },
+ {
+  "id": "futures/variety-plates/list",
+  "endpoint": "/api/futures/variety-plates/list",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "variety_code",
+   "time": "as_of",
+   "value": "presence",
+   "fields": [
+    "plate_level"
+   ]
+  }
+ },
+ {
+  "id": "futures/warehouse-receipts/historical",
+  "endpoint": "/api/futures/warehouse-receipts/historical",
+  "domain": "futures",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "start_date",
+    "source": "window_start_compact"
+   },
+   {
+    "name": "end_date",
+    "source": "window_end_compact"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "date",
+   "value": "amount",
+   "fields": [
+    "amount_change",
+    "equivalent_lots"
+   ]
+  }
+ },
+ {
+  "id": "hk-share/ipo/application-list",
+  "endpoint": "/api/hk-share/ipo/application-list",
+  "domain": "hk_ipo",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "page",
+    "source": "config.page|1"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "application_date",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "hk-share/ipo/calendar-list",
+  "endpoint": "/api/hk-share/ipo/calendar-list",
+  "domain": "hk_ipo",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "status",
+    "source": "config.status|subscribable"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "entry_fee",
+   "fields": []
+  }
+ },
+ {
+  "id": "hk-share/ipo/issue-detail",
+  "endpoint": "/api/hk-share/ipo/issue-detail",
+  "domain": "hk_ipo",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "issue_code",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "lot_size",
+   "fields": [
+    "entry_fee"
+   ]
+  }
+ },
+ {
+  "id": "meta/tickers/list",
+  "endpoint": "/api/meta/tickers/list",
+  "domain": "meta",
+  "status": "pending",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "meta/tickers/search",
+  "endpoint": "/api/meta/tickers/search",
+  "domain": "meta",
+  "status": "pending",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "news/anomaly/analysis",
+  "endpoint": "/api/news/anomaly/analysis",
+  "domain": "news",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "begin_date",
+    "source": "window_start_compact"
+   },
+   {
+    "name": "end_date",
+    "source": "window_end_compact"
+   },
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "list",
+   "list_key": "items",
+   "symbol": "thscode",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "news/article/detail",
+  "endpoint": "/api/news/article/detail",
+  "domain": "news",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "client_type",
+    "source": "config.client_type|WEB"
+   },
+   {
+    "name": "encoded_seq",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "publish_time_ms",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "@news/events/search",
+  "endpoint": "/api/news/events/search",
+  "domain": "news",
+  "status": "not_public",
+  "params": [],
+  "rows": null
+ },
+ {
+  "id": "news/flash/list",
+  "endpoint": "/api/news/flash/list",
+  "domain": "news",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "tag_id",
+    "source": "config.tag_id|21103"
+   },
+   {
+    "name": "seq",
+    "source": "config.seq|0"
+   }
+  ],
+  "rows": {
+   "kind": "list",
+   "list_key": "items",
+   "symbol": "request",
+   "time": "publish_time_ms",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "news/flash/refresh",
+  "endpoint": "/api/news/flash/refresh",
+  "domain": "news",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "tag_id",
+    "source": "config.tag_id|21103"
+   },
+   {
+    "name": "seq",
+    "source": "config.seq|0"
+   },
+   {
+    "name": "create_time_ms",
+    "source": "as_of_ms"
+   }
+  ],
+  "rows": {
+   "kind": "list",
+   "list_key": "items",
+   "symbol": "request",
+   "time": "publish_time_ms",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "news/notice/detail",
+  "endpoint": "/api/news/notice/detail",
+  "domain": "news",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "seq",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "news/notice/list",
+  "endpoint": "/api/news/notice/list",
+  "domain": "news",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "ctime",
+    "source": "config.ctime|"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|20"
+   },
+   {
+    "name": "classify",
+    "source": "config.classify|"
+   }
+  ],
+  "rows": {
+   "kind": "list",
+   "list_key": "items",
+   "symbol": "thscode",
+   "time": "publish_time_ms",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "news/stock/timeline-list",
+  "endpoint": "/api/news/stock/timeline-list",
+  "domain": "news",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "offset",
+    "source": "config.offset|0"
+   },
+   {
+    "name": "size",
+    "source": "config.size|20"
+   }
+  ],
+  "rows": {
+   "kind": "list",
+   "list_key": "items",
+   "symbol": "thscode",
+   "time": "publish_time_ms",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "news/topic/hot-list",
+  "endpoint": "/api/news/topic/hot-list",
+  "domain": "news",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "cursor",
+    "source": "config.cursor|"
+   },
+   {
+    "name": "limit",
+    "source": "config.limit|20"
+   },
+   {
+    "name": "important_only",
+    "source": "config.important_only|false"
+   }
+  ],
+  "rows": {
+   "kind": "list",
+   "list_key": "items",
+   "symbol": "request",
+   "time": "publish_time_ms",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "options/calendar/session-timeline",
+  "endpoint": "/api/options/calendar/session-timeline",
+  "domain": "options",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "request",
+   "time": "as_of",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "options/contracts/detail",
+  "endpoint": "/api/options/contracts/detail",
+  "domain": "options",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   }
+  ],
+  "rows": {
+   "kind": "single",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "timestamp",
+   "value": "timestamp",
+   "fields": [
+    "strike_price",
+    "trade_amount"
+   ]
+  }
+ },
+ {
+  "id": "options/contracts/list",
+  "endpoint": "/api/options/contracts/list",
+  "domain": "options",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "limit",
+    "source": "config.limit|100"
+   },
+   {
+    "name": "offset",
+    "source": "config.offset|0"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "thscode",
+   "time": "end_date",
+   "value": "presence",
+   "fields": []
+  }
+ },
+ {
+  "id": "options/prices/daily",
+  "endpoint": "/api/options/prices/daily",
+  "domain": "options",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "start",
+    "source": "window_start_ms"
+   },
+   {
+    "name": "end",
+    "source": "window_end_ms"
+   },
+   {
+    "name": "time_period",
+    "source": "const:day_1"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "timestamp",
+   "value": "close_price",
+   "fields": [
+    "open_price",
+    "high_price",
+    "low_price",
+    "volume",
+    "turnover"
+   ]
+  }
+ },
+ {
+  "id": "options/prices/intraday",
+  "endpoint": "/api/options/prices/intraday",
+  "domain": "options",
+  "status": "implemented",
+  "params": [
+   {
+    "name": "thscode",
+    "source": "symbol"
+   },
+   {
+    "name": "session",
+    "source": "config.session|"
+   },
+   {
+    "name": "trade_date",
+    "source": "as_of_compact"
+   }
+  ],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "request",
+   "time": "timestamp",
+   "value": "price",
+   "fields": [
+    "volume",
+    "turnover"
+   ]
+  }
+ },
+ {
+  "id": "options/varieties/list",
+  "endpoint": "/api/options/varieties/list",
+  "domain": "options",
+  "status": "implemented",
+  "params": [],
+  "rows": {
+   "kind": "item",
+   "list_key": "",
+   "symbol": "variety_code",
+   "time": "as_of",
+   "value": "trade_amount",
+   "fields": [
+    "margin_rate",
+    "price_coefficient",
+    "tick_size",
+    "contract_multiplier",
+    "transaction_fee",
+    "exercise_fee"
+   ]
+  }
+ }
+]

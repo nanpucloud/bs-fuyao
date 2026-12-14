@@ -1,6 +1,6 @@
 [package]
 name = "bs-fuyao-engine"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.82"
 description = "铂书 扶摇（fuyao）数据源引擎：JSON stdin/stdout，compiled 插件泳道"

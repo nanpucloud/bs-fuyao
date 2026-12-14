@@ -42,6 +42,12 @@
       "minimum": 0,
       "description": "重试退避基数（毫秒），默认 500",
       "title": "重试退避（毫秒）"
+    },
+    "params": {
+      "type": "object",
+      "description": "端点可选参数覆盖（如 period/status/date/tag_id），键值原样透传",
+      "title": "端点参数",
+      "additionalProperties": true
     }
   }
 }

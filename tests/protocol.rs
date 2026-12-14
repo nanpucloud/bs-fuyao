@@ -196,7 +196,7 @@ async fn unsupported_domain_is_explicit() {
     let out = request(
         "http://127.0.0.1:9",
         "BS_FUYAO_TEST_KEY_DOMAIN",
-        json!({"domain": "tick"}),
+        json!({"domain": "weather"}),
     );
     let (value, code) = handle(&out).await;
     assert_eq!(code, 1);
@@ -227,4 +227,84 @@ async fn invalid_action_is_rejected() {
     let (value, code) = handle(&out).await;
     assert_eq!(code, 1);
     assert_eq!(value["error"]["code"], "fuyao.invalid_action");
+}
+
+#[tokio::test]
+async fn snapshot_capability_returns_fields_at_as_of() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_SNAPSHOT", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [{
+            "thscode": "600519.SH",
+            "last_price": 1277.8,
+            "open_price": 1252.08,
+            "high_price": 1282,
+            "volume": 3098875,
+        }]},
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_SNAPSHOT",
+        json!({"capability": "a-share/prices/snapshot"}),
+    );
+    let (value, code) = handle(&out).await;
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["rows"][0]["value"], 1277.8);
+    assert_eq!(value["rows"][0]["event_time"], AS_OF);
+    assert_eq!(value["rows"][0]["fields"]["open_price"], 1252.08);
+    assert_eq!(value["rows"][0]["fields"]["volume"], 3098875.0);
+}
+
+#[tokio::test]
+async fn batch_capability_uses_group_symbols() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_BATCH", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [
+            {"thscode": "600519.SH", "timestamp": 1, "item": [{"date_ms": 1_796_832_000_000_i64, "close_price": 10.5}]},
+            {"thscode": "000001.SZ", "timestamp": 1, "item": [{"date_ms": 1_796_832_000_000_i64, "close_price": 7.0}]},
+        ]},
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_BATCH",
+        json!({
+            "capability": "a-share/prices/historical-batch",
+            "symbols": ["600519.SH", "000001.SZ"],
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    let rows = value["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().any(|row| row["symbol"] == "600519.SH" && row["value"] == 10.5));
+    assert!(rows.iter().any(|row| row["symbol"] == "000001.SZ" && row["value"] == 7.0));
+}
+
+#[tokio::test]
+async fn cross_sectional_capability_uses_as_of() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_POOL", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [{"thscode": "600519.SH", "last_price": 1277.8, "open_times": 2}]},
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_POOL",
+        json!({
+            "domain": "special_data",
+            "capability": "a-share/special-data/limit-up-pool",
+            "symbols": [],
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["rows"][0]["event_time"], AS_OF);
+    assert_eq!(value["rows"][0]["symbol"], "600519.SH");
 }

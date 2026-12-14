@@ -8,10 +8,10 @@
 | 项 | 状态 |
 |---|---|
 | HTTP 引擎（GET + `X-api-key` + 信封 + 15 QPS 串行闸 + 可重试码退避） | 已实现，移植自 `protocol-fuyao`（Apache-2.0，见 `NOTICE`） |
-| 能力注册表（`src/capabilities.rs`，fuyao 全部 130 个 GET 端点） | 已实现，见 `docs/能力映射-v1.md` |
-| `daily` 域（`/api/a-share/prices/historical`，单码、日线、PIT 过滤） | 已实现 |
-| `corporate_action` 域（`/api/a-share/corporate-actions/adjustment-factors`） | 已实现 |
-| 其余公开端点（117 个） | 已登记，调用返回 `fuyao.capability_pending`，待阶段 1/2 |
+| 能力注册表（`src/capabilities.json`，fuyao 全部 130 个 GET 端点） | 已实现，见 `docs/能力映射-v1.md` |
+| 铂书 14 个数据域（六域 + B117 八域） | 已实现，每域有默认能力 |
+| 公开数据端点（113 个） | 已实现：参数映射 + 行映射（`value` + `fields`） |
+| `meta` 检索 / `dump` 下载（6 个） | 已登记，调用返回 `fuyao.capability_pending`，待独立 action |
 | 同花顺客户端专属端点（11 个） | 只登记不请求，调用返回 `fuyao.capability_not_public` |
 | 被铂书直接装载 | **可用**（B72 编译型泳道，仅官方档；签名需官方私钥） |
 
@@ -34,19 +34,21 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
     "lookback_days": 5,
     "adjust": "none",
     "min_interval_ms": 66,
-    "backoff_ms": 500
+    "backoff_ms": 500,
+    "params": {}
   }
 }
 ```
 
-`capability` 可省略：省略时取所属域的默认能力（`daily` → `a-share/prices/historical`，
-`corporate_action` → `a-share/corporate-actions/adjustment-factors`）。完整能力树见
-[`docs/能力映射-v1.md`](docs/能力映射-v1.md)。
+`capability` 可省略：省略时取所属域的默认能力。完整能力树（14 域、每个端点的参数与行映射）
+见 [`docs/能力映射-v1.md`](docs/能力映射-v1.md)。端点需要的额外参数（如 `period`、`status`、
+`date`、`tag_id`）放在 `config.params`，键值原样进 query。
 
 成功（退出码 0）：
 
 ```json
-{"rows": [{"symbol": "600519.SH", "value": 10.5, "event_time": "2026-12-10T00:00:00"}]}
+{"rows": [{"symbol": "600519.SH", "value": 10.5, "event_time": "2026-12-10T00:00:00",
+           "fields": {"open_price": 10.0, "high_price": 10.8, "low_price": 9.9, "volume": 1200}}]}
 ```
 
 失败（退出码 1）：
@@ -57,13 +59,15 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
 
 稳定错误码：`fuyao.invalid_payload`、`fuyao.invalid_action`、`fuyao.invalid_as_of`、
 `fuyao.domain_unsupported`、`fuyao.capability_unknown`、`fuyao.capability_pending`、
-`fuyao.capability_not_public`、`fuyao.capability_domain_mismatch`、`fuyao.symbol_count`、
-`fuyao.missing_api_key`、`fuyao.upstream`。
+`fuyao.capability_not_public`、`fuyao.capability_domain_mismatch`、`fuyao.capability_mapping`、
+`fuyao.symbol_count`、`fuyao.missing_api_key`、`fuyao.upstream`。
 
 约定：
 
-- fuyao 单码约束：一次请求恰好 1 个标的，多标的由调用方拆批；15 QPS 闸在进程内串行。
+- 单码端点恰好 1 个标的；批量端点 1..=10 个（`thscodes`）；无标的参数的横截面端点忽略 `symbols`。
 - PIT：只返回 `event_time <= as_of` 的行，`as_of` 按 `Asia/Shanghai` 解释。
+- 横截面数据（涨停池、热榜、龙虎榜、快照）按内核 D-47 把 `event_time` 设为请求的 `as_of`。
+- 行里 `value` 是主数值，其余数值字段进 `fields`；非数值字段（名称、文本）不入行。
 - Key 只从环境变量（默认 `BOSHU_FUYAO_API_KEY`）读，**不接受**放在请求体里，也不写 stdout/stderr。
 
 ## 构建与测试
@@ -72,7 +76,7 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
 cargo test --offline        # 单测 + 端到端（本地 mock HTTP，不联网）
 cargo build --release --offline
 ./target/release/bs-fuyao-engine <<'EOF'
-{"action":"read","domain":"tick","as_of":"2026-12-11","symbols":["600519.SH"]}
+{"action":"read","domain":"special_data","capability":"a-share/special-data/limit-up-pool","as_of":"2026-12-11","symbols":[]}
 EOF
 ```
 
@@ -82,7 +86,7 @@ release 二进制约 3.9 MB，低于插件包单文件 50 MB 上限。
 
 - 单一真源是 `Cargo.toml` 的 `version`；`--version`、`manifest.example.json`、`CHANGELOG.md`
   与 git tag 由 `tests/version.rs` 机检，不一致即 `cargo test` 变红。
-- 能力树由 `src/capabilities.rs` 维护，`docs/能力映射-v1.md` 由 `scripts/capability_doc.py`
+- 能力树由 `src/capabilities.json` 维护，`docs/能力映射-v1.md` 由 `scripts/capability_doc.py`
   生成；`tests/version.rs` 校验文档与注册表一致。
 - 发布用 `scripts/release.sh`（测试 → release 构建 → `dist/` 打包 + `SHA256SUMS` → annotated tag）；
   签名必须离线人工完成，脚本不接触私钥。

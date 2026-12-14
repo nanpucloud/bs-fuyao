@@ -28,7 +28,17 @@ async fn expect_error(capability: Option<&str>, code: &str) {
 
 #[tokio::test]
 async fn pending_capability_is_rejected_before_http() {
-    expect_error(Some("a-share/prices/snapshot"), "fuyao.capability_pending").await;
+    let payload = json!({
+        "action": "read",
+        "domain": "meta",
+        "capability": "meta/tickers/search",
+        "as_of": "2026-12-11T15:00:00",
+        "symbols": [],
+        "config": {"base_url": "http://127.0.0.1:9", "api_key_env": "BS_FUYAO_TEST_KEY_CAPABILITY"},
+    });
+    let (value, exit) = handle(&payload.to_string()).await;
+    assert_eq!(exit, 1, "{value}");
+    assert_eq!(value["error"]["code"], "fuyao.capability_pending", "{value}");
 }
 
 #[tokio::test]

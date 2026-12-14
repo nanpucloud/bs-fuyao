@@ -3,6 +3,28 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.3.0] - 2026-12-14
+
+### 新增
+
+- 14 域全覆盖：内核 B116/B117 落地后，插件接入 113 个公开数据端点（六域 + `index` /
+  `market` / `special_data` / `news` / `fund` / `futures` / `options` / `hk_ipo`）。
+- 多字段行：端点按 `{"value":…, "fields":{…}}` 输出，`value` 为主数值，其余数值进 `fields`；
+  横截面数据按 D-47 把 `event_time` 设为请求的 `as_of`。
+- 配置新增 `params`：端点可选参数（`period`/`status`/`date`/`tag_id` 等）原样进 query。
+- 能力注册表迁移到 `src/capabilities.json`，`docs/能力映射-v1.md` 由脚本从 JSON 生成。
+- 错误码新增 `fuyao.capability_mapping`（注册表行映射缺失）。
+
+### 变更
+
+- `fundamental` 域默认能力改为利润表（无需额外参数即可执行）。
+- 单码端点恰好 1 个标的；批量端点 1..=10 个。
+
+### 未支持
+
+- `meta` 检索与 `dump` 下载（6 个端点）保持 `fuyao.capability_pending`，待独立 action。
+- 同花顺客户端专属端点（11 个）仍为 `fuyao.capability_not_public`。
+
 ## [0.2.0] - 2026-12-13
 
 ### 新增

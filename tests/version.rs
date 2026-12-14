@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use bs_fuyao_engine::capabilities::{Status, CAPABILITIES};
+use bs_fuyao_engine::capabilities::{all, Status};
 use bs_fuyao_engine::{ABI, API_VERSION, COMPAT, PLUGIN_ID, VERSION};
 use serde_json::Value;
 
@@ -88,9 +88,9 @@ fn changelog_head_matches_version() {
 #[test]
 fn capability_doc_matches_registry() {
     let doc = fs::read_to_string(root().join("docs/能力映射-v1.md")).expect("读能力映射失败");
-    let total = CAPABILITIES.len();
-    let public = CAPABILITIES.iter().filter(|cap| cap.is_public()).count();
-    let implemented = CAPABILITIES
+    let total = all().len();
+    let public = all().iter().filter(|cap| cap.is_public()).count();
+    let implemented = all()
         .iter()
         .filter(|cap| cap.status == Status::Implemented)
         .count();
@@ -103,9 +103,9 @@ fn capability_doc_matches_registry() {
         doc.contains(&expected),
         "能力映射与注册表不一致，请运行 scripts/capability_doc.py 重新生成"
     );
-    for cap in CAPABILITIES {
-        assert!(doc.contains(cap.id), "能力映射缺能力：{}", cap.id);
-        assert!(doc.contains(cap.endpoint), "能力映射缺端点：{}", cap.endpoint);
+    for cap in all() {
+        assert!(doc.contains(&cap.id), "能力映射缺能力：{}", cap.id);
+        assert!(doc.contains(&cap.endpoint), "能力映射缺端点：{}", cap.endpoint);
         assert!(
             doc.contains(cap.domain.label()),
             "能力映射缺域：{}",

@@ -1,16 +1,15 @@
-//! 数据源域映射：`{action, domain, as_of, symbols, config}` → 能力 → fuyao 端点 → 规范行。
+//! 数据源引擎：`{action, domain, capability, as_of, symbols, config}` → 能力 → fuyao 端点 → 规范行。
 //!
-//! 能力表在 `capabilities.rs`；本模块只负责把请求解析到能力、构造参数、抽取行。
+//! 能力表在 `capabilities.rs`；本模块负责把请求解析到能力、构造参数、抽取行。
+
+use std::collections::BTreeMap;
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use thiserror::Error;
 
-use crate::capabilities::{
-    self, Capability, CapabilityDomain, Status, A_SHARE_CORPORATE_ACTIONS_ADJUSTMENT_FACTORS,
-    A_SHARE_PRICES_HISTORICAL,
-};
+use crate::capabilities::{self, Capability, CapabilityDomain, Status};
 use crate::client::{FuyaoClient, DEFAULT_BACKOFF_MS, DEFAULT_BASE, DEFAULT_MIN_INTERVAL_MS};
 
 pub const DEFAULT_API_KEY_ENV: &str = "BOSHU_FUYAO_API_KEY";
@@ -25,18 +24,20 @@ pub enum EngineError {
     InvalidAction(String),
     #[error("缺少 as_of 或格式不是 YYYY-MM-DD[THH:MM:SS]")]
     InvalidAsOf,
-    #[error("域 {0:?} 暂不支持；v1 支持 daily / corporate_action")]
+    #[error("域 {0:?} 暂不支持；可用域见 docs/能力映射-v1.md")]
     DomainUnsupported(String),
     #[error("能力 {0:?} 未在注册表登记；见 docs/能力映射-v1.md")]
     CapabilityUnknown(String),
-    #[error("能力 {0} 已登记但尚未接入（阶段 1+），当前不发起请求")]
+    #[error("能力 {0} 尚未接入（meta/dump 走独立 action），当前不发起请求")]
     CapabilityPending(&'static str),
     #[error("能力 {0} 仅同花顺 AI 客户端可用，官方未开放外部接入")]
     CapabilityNotPublic(&'static str),
     #[error("能力 {0} 不属于域 {1:?}（该能力归属 {2}）")]
     CapabilityDomainMismatch(&'static str, String, &'static str),
-    #[error("域 {0} 需要恰好 1 个标的（fuyao 单码约束），收到 {1} 个")]
-    SymbolCount(&'static str, usize),
+    #[error("能力 {0} 的行映射缺失（注册表不完整）")]
+    CapabilityMapping(String),
+    #[error("{0} 需要 {1} 个标的，收到 {2} 个")]
+    SymbolCount(&'static str, String, usize),
     #[error("未配置 API Key：环境变量 {0} 为空或未设置")]
     MissingApiKey(String),
     #[error("上游调用失败：code={code:?} http={http:?} {message}")]
@@ -58,6 +59,7 @@ impl EngineError {
             Self::CapabilityPending(_) => "fuyao.capability_pending",
             Self::CapabilityNotPublic(_) => "fuyao.capability_not_public",
             Self::CapabilityDomainMismatch(..) => "fuyao.capability_domain_mismatch",
+            Self::CapabilityMapping(_) => "fuyao.capability_mapping",
             Self::SymbolCount(..) => "fuyao.symbol_count",
             Self::MissingApiKey(_) => "fuyao.missing_api_key",
             Self::Upstream { .. } => "fuyao.upstream",
@@ -89,33 +91,8 @@ pub struct Config {
     pub adjust: Option<String>,
     pub min_interval_ms: Option<u64>,
     pub backoff_ms: Option<u64>,
-}
-
-/// 已接入的可执行能力；注册表里的其余条目在执行前被拒。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Executable {
-    DailyHistorical,
-    CorporateAction,
-}
-
-impl Executable {
-    fn resolve(cap: &Capability) -> Result<Self, EngineError> {
-        if cap.status == Status::NotPublic {
-            return Err(EngineError::CapabilityNotPublic(cap.id));
-        }
-        match cap.id {
-            A_SHARE_PRICES_HISTORICAL => Ok(Self::DailyHistorical),
-            A_SHARE_CORPORATE_ACTIONS_ADJUSTMENT_FACTORS => Ok(Self::CorporateAction),
-            other => Err(EngineError::CapabilityPending(other)),
-        }
-    }
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::DailyHistorical => "daily",
-            Self::CorporateAction => "corporate_action",
-        }
-    }
+    /// 端点可选参数覆盖，键值原样进 query（如 `period`/`status`/`date`/`tag_id`）。
+    pub params: Option<Map<String, Value>>,
 }
 
 #[derive(Debug, serde::Serialize, PartialEq)]
@@ -123,6 +100,8 @@ pub struct Row {
     pub symbol: String,
     pub value: f64,
     pub event_time: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fields: Option<BTreeMap<String, f64>>,
 }
 
 /// 解析并执行一次 `read`；成功返回行，失败返回稳定码错误。
@@ -133,11 +112,8 @@ pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
         return Err(EngineError::InvalidAction(req.action));
     }
     let capability = resolve_capability(&req)?;
-    let executable = Executable::resolve(capability)?;
-    if req.symbols.len() != 1 {
-        return Err(EngineError::SymbolCount(executable.label(), req.symbols.len()));
-    }
     let as_of_ms = parse_as_of(&req.as_of)?;
+    validate_symbols(capability, &req.symbols)?;
     let api_key = api_key(&req.config)?;
     let client = FuyaoClient::new(
         req.config
@@ -146,10 +122,9 @@ pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
         req.config.backoff_ms.unwrap_or(DEFAULT_BACKOFF_MS),
     );
     let base = req.config.base_url.as_deref().unwrap_or(DEFAULT_BASE);
-    let symbol = req.symbols[0].trim().to_string();
-    let params = params_for(executable, &symbol, as_of_ms, &req.config);
+    let params = params_for(capability, &req, as_of_ms);
     let result = client
-        .get(base, &api_key, capability.endpoint, &params)
+        .get(base, &api_key, &capability.endpoint, &params)
         .await;
     if !result.ok {
         return Err(EngineError::Upstream {
@@ -158,7 +133,7 @@ pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
             message: result.message.unwrap_or_default(),
         });
     }
-    let mut rows = rows_for(executable, &symbol, &result.data, as_of_ms);
+    let mut rows = rows_for(capability, &req.symbols, &result.data, as_of_ms)?;
     rows.sort_by(|a, b| a.event_time.cmp(&b.event_time));
     Ok(rows)
 }
@@ -167,19 +142,23 @@ pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
 fn resolve_capability(req: &Request) -> Result<&'static Capability, EngineError> {
     let domain = parse_domain(&req.domain)?;
     let capability = match req.capability.as_deref() {
-        Some(id) => capabilities::find(id).ok_or_else(|| EngineError::CapabilityUnknown(id.to_string()))?,
+        Some(id) => capabilities::find(id)
+            .ok_or_else(|| EngineError::CapabilityUnknown(id.to_string()))?,
         None => capabilities::domain_default(domain)
             .ok_or_else(|| EngineError::DomainUnsupported(req.domain.clone()))?,
     };
     if capability.status == Status::NotPublic {
-        return Err(EngineError::CapabilityNotPublic(capability.id));
+        return Err(EngineError::CapabilityNotPublic(capability.id.as_str()));
     }
     if capability.domain != domain {
         return Err(EngineError::CapabilityDomainMismatch(
-            capability.id,
+            capability.id.as_str(),
             req.domain.clone(),
             capability.domain.label(),
         ));
+    }
+    if capability.status != Status::Implemented {
+        return Err(EngineError::CapabilityPending(capability.id.as_str()));
     }
     Ok(capability)
 }
@@ -188,62 +167,256 @@ fn parse_domain(raw: &str) -> Result<CapabilityDomain, EngineError> {
     match raw {
         "daily" => Ok(CapabilityDomain::Daily),
         "corporate_action" => Ok(CapabilityDomain::CorporateAction),
+        "tick" => Ok(CapabilityDomain::Tick),
+        "fundamental" => Ok(CapabilityDomain::Fundamental),
+        "fx" => Ok(CapabilityDomain::Fx),
+        "macro" => Ok(CapabilityDomain::Macro),
+        "index" => Ok(CapabilityDomain::Index),
+        "market" => Ok(CapabilityDomain::Market),
+        "special_data" => Ok(CapabilityDomain::SpecialData),
+        "news" => Ok(CapabilityDomain::News),
+        "fund" => Ok(CapabilityDomain::Fund),
+        "futures" => Ok(CapabilityDomain::Futures),
+        "options" => Ok(CapabilityDomain::Options),
+        "hk_ipo" => Ok(CapabilityDomain::HkIpo),
+        "meta" => Ok(CapabilityDomain::Meta),
+        "dump" => Ok(CapabilityDomain::Dump),
         other => Err(EngineError::DomainUnsupported(other.to_string())),
     }
 }
 
-fn params_for(executable: Executable, symbol: &str, as_of_ms: i64, cfg: &Config) -> Value {
+/// 单码端点要求恰好 1 个标的；批量端点 1..=10；无标的参数的横截面端点不限。
+fn validate_symbols(capability: &Capability, symbols: &[String]) -> Result<(), EngineError> {
+    let single = capability.params.iter().any(|p| p.source == "symbol");
+    let batch = capability.params.iter().any(|p| p.source == "symbols");
+    if single && symbols.len() != 1 {
+        return Err(EngineError::SymbolCount(
+            capability.domain.label(),
+            "恰好 1".to_string(),
+            symbols.len(),
+        ));
+    }
+    if batch && (symbols.is_empty() || symbols.len() > 10) {
+        return Err(EngineError::SymbolCount(
+            capability.domain.label(),
+            "1 到 10".to_string(),
+            symbols.len(),
+        ));
+    }
+    Ok(())
+}
+
+fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
     let (start_ms, end_ms, start_date, end_date) =
-        window(as_of_ms, cfg.lookback_days.unwrap_or(DEFAULT_LOOKBACK_DAYS));
-    match executable {
-        Executable::DailyHistorical => json!({
-            "thscode": symbol,
-            "interval": "1d",
-            "start": start_ms,
-            "end": end_ms,
-            "adjust": cfg.adjust.as_deref().unwrap_or("none"),
-        }),
-        Executable::CorporateAction => json!({
-            "thscode": symbol,
-            "from": start_date,
-            "to": end_date,
-        }),
-    }
-}
-
-fn rows_for(executable: Executable, symbol: &str, data: &Value, as_of_ms: i64) -> Vec<Row> {
-    let (time_key, value_key) = match executable {
-        Executable::DailyHistorical => ("date_ms", "close_price"),
-        Executable::CorporateAction => ("ex_date_ms", "dividend_per_share"),
-    };
-    records(data)
-        .into_iter()
-        .filter_map(|item| {
-            let ms = item.get(time_key).and_then(Value::as_i64)?;
-            if ms > as_of_ms {
-                return None;
-            }
-            let value = item.get(value_key).and_then(Value::as_f64)?;
-            Some(Row {
-                symbol: symbol.to_string(),
-                value,
-                event_time: format_ms(ms),
-            })
-        })
-        .collect()
-}
-
-/// 兼容 `data.item` / `items` / `list` / `rows` / 顶层数组五种信封。
-fn records(data: &Value) -> Vec<&Value> {
-    if let Value::Array(items) = data {
-        return items.iter().collect();
-    }
-    for key in ["item", "items", "list", "rows"] {
-        if let Some(Value::Array(items)) = data.get(key) {
-            return items.iter().collect();
+        window(as_of_ms, req.config.lookback_days.unwrap_or(DEFAULT_LOOKBACK_DAYS));
+    let as_of_date = format_ms(as_of_ms);
+    let as_of_date = &as_of_date[..10];
+    let symbol = req.symbols.first().cloned().unwrap_or_default();
+    let symbols = req.symbols.join(",");
+    let mut params = Map::new();
+    for param in &capability.params {
+        let value = match param.source.as_str() {
+            "symbol" => Some(json!(symbol)),
+            "symbol_optional" => (!symbol.is_empty()).then(|| json!(symbol)),
+            "symbols" => Some(json!(symbols)),
+            "symbols_optional" => (!symbols.is_empty()).then(|| json!(symbols)),
+            "as_of_ms" => Some(json!(as_of_ms)),
+            "as_of_date" => Some(json!(as_of_date)),
+            "as_of_compact" => Some(json!(as_of_date.replace('-', ""))),
+            "window_start_ms" => Some(json!(start_ms)),
+            "window_end_ms" => Some(json!(end_ms)),
+            "window_start_date" => Some(json!(start_date)),
+            "window_end_date" => Some(json!(end_date)),
+            "window_start_compact" => Some(json!(start_date.replace('-', ""))),
+            "window_end_compact" => Some(json!(end_date.replace('-', ""))),
+            "adjust" => Some(json!(req.config.adjust.as_deref().unwrap_or("none"))),
+            source if source.starts_with("const:") => Some(json!(&source[6..])),
+            source if source.starts_with("config.") => config_source(&source[7..], &req.config),
+            _ => None,
+        };
+        if let Some(value) = value {
+            params.insert(param.name.clone(), value);
         }
     }
-    Vec::new()
+    if let Some(extra) = &req.config.params {
+        for (key, value) in extra {
+            params.insert(key.clone(), value.clone());
+        }
+    }
+    Value::Object(params)
+}
+
+fn config_source(spec: &str, config: &Config) -> Option<Value> {
+    let (key, default) = spec.split_once('|').unwrap_or((spec, ""));
+    if let Some(params) = &config.params {
+        if let Some(value) = params.get(key) {
+            return Some(value.clone());
+        }
+    }
+    (!default.is_empty()).then(|| json!(default))
+}
+
+fn rows_for(
+    capability: &Capability,
+    symbols: &[String],
+    data: &Value,
+    as_of_ms: i64,
+) -> Result<Vec<Row>, EngineError> {
+    let spec = capability
+        .rows
+        .as_ref()
+        .ok_or_else(|| EngineError::CapabilityMapping(capability.id.clone()))?;
+    let request_symbol = symbols.first().cloned().unwrap_or_default();
+    let mut records: Vec<(&Value, Option<String>)> = Vec::new();
+    match spec.kind.as_str() {
+        "item" => {
+            for record in array(data, "item") {
+                records.push((record, None));
+            }
+        }
+        "batch" => {
+            for group in array(data, "item") {
+                let group_symbol = group
+                    .get("thscode")
+                    .or_else(|| group.get("ticker"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                for record in array(group, "item") {
+                    records.push((record, group_symbol.clone()));
+                }
+            }
+        }
+        "list" => {
+            for record in array(data, &spec.list_key) {
+                records.push((record, None));
+            }
+        }
+        "nested" => {
+            let nested_key = spec.nested_key.as_deref().unwrap_or("item");
+            for group in array(data, &spec.list_key) {
+                for record in array(group, nested_key) {
+                    records.push((record, None));
+                }
+            }
+        }
+        "root" => {
+            if let Value::Array(items) = data {
+                for record in items {
+                    records.push((record, None));
+                }
+            }
+        }
+        "single" => records.push((data, None)),
+        _ => return Err(EngineError::CapabilityMapping(capability.id.clone())),
+    }
+
+    let mut rows = Vec::new();
+    for (record, group_symbol) in records {
+        if !record.is_object() {
+            continue;
+        }
+        let symbol = group_symbol.unwrap_or_else(|| {
+            if spec.symbol == "request" {
+                request_symbol.clone()
+            } else {
+                record
+                    .get(&spec.symbol)
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .filter(|value| !value.is_empty())
+                    .unwrap_or_else(|| request_symbol.clone())
+            }
+        });
+        let event_time = if spec.time == "as_of" {
+            format_ms(as_of_ms)
+        } else {
+            match record.get(&spec.time).and_then(normalize_time) {
+                Some(time) => time,
+                None if matches!(spec.kind.as_str(), "list" | "single" | "root" | "nested") => {
+                    format_ms(as_of_ms)
+                }
+                None => continue,
+            }
+        };
+        let event_ms = match parse_as_of(&event_time) {
+            Ok(ms) => ms,
+            Err(_) => continue,
+        };
+        if event_ms > as_of_ms {
+            continue;
+        }
+        let value = if spec.value == "presence" {
+            1.0
+        } else {
+            match record.get(&spec.value).and_then(as_f64) {
+                Some(value) => value,
+                None => continue,
+            }
+        };
+        let mut fields = BTreeMap::new();
+        for name in &spec.fields {
+            if name == &spec.value || name == &spec.time || name == &spec.symbol {
+                continue;
+            }
+            if let Some(value) = record.get(name).and_then(as_f64) {
+                fields.insert(name.clone(), value);
+            }
+        }
+        rows.push(Row {
+            symbol,
+            value,
+            event_time,
+            fields: (!fields.is_empty()).then_some(fields),
+        });
+    }
+    Ok(rows)
+}
+
+fn array<'a>(data: &'a Value, key: &str) -> Vec<&'a Value> {
+    data.get(key)
+        .and_then(Value::as_array)
+        .map(|items| items.iter().collect())
+        .unwrap_or_default()
+}
+
+fn as_f64(value: &Value) -> Option<f64> {
+    match value {
+        Value::Number(number) => number.as_f64(),
+        Value::String(text) => text.trim().parse::<f64>().ok(),
+        _ => None,
+    }
+}
+
+/// 时间字段归一成 `YYYY-MM-DDTHH:MM:SS`；数字按毫秒戳，日期字符串补零点。
+fn normalize_time(value: &Value) -> Option<String> {
+    match value {
+        Value::Number(number) => number.as_i64().map(format_ms),
+        Value::String(text) => {
+            let text = text.trim();
+            if text.is_empty() {
+                return None;
+            }
+            if text.len() >= 19 && text.as_bytes()[10] == b'T' {
+                return Some(text[..19].to_string());
+            }
+            if text.len() == 10 && text.as_bytes()[4] == b'-' && text.as_bytes()[7] == b'-' {
+                return Some(format!("{text}T00:00:00"));
+            }
+            if text.len() == 8 && text.chars().all(|c| c.is_ascii_digit()) {
+                return Some(format!(
+                    "{}-{}-{}T00:00:00",
+                    &text[..4],
+                    &text[4..6],
+                    &text[6..8]
+                ));
+            }
+            if let Ok(ms) = text.parse::<i64>() {
+                return Some(format_ms(ms));
+            }
+            None
+        }
+        _ => None,
+    }
 }
 
 fn api_key(cfg: &Config) -> Result<String, EngineError> {
@@ -286,7 +459,7 @@ fn format_ms(ms: i64) -> String {
     }
 }
 
-/// `[as_of - lookback_days, as_of]` 窗口：日线用毫秒时间戳，除复权用日期字符串。
+/// `[as_of - lookback_days, as_of]` 窗口：行情用毫秒时间戳，日期接口用日期字符串。
 fn window(as_of_ms: i64, lookback_days: i64) -> (i64, i64, String, String) {
     let as_of = DateTime::<Utc>::from_timestamp_millis(as_of_ms)
         .expect("as_of 由本模块解析，必然合法")
@@ -321,27 +494,6 @@ mod tests {
         assert_eq!(start_ms, as_of - 5 * 86_400_000);
     }
 
-    #[test]
-    fn pit_filters_future_rows() {
-        let as_of = parse_as_of("2026-12-11T15:00:00").unwrap();
-        let data = json!({"item": [
-            {"date_ms": as_of - 86_400_000, "close_price": 10.5},
-            {"date_ms": as_of + 86_400_000, "close_price": 99.0},
-        ]});
-        let rows = rows_for(Executable::DailyHistorical, "600519.SH", &data, as_of);
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].value, 10.5);
-    }
-
-    #[test]
-    fn corporate_action_reads_dividend() {
-        let as_of = parse_as_of("2026-12-11").unwrap();
-        let data = json!({"item": [{"ex_date_ms": as_of - 1, "dividend_per_share": 0.3}]});
-        let rows = rows_for(Executable::CorporateAction, "600519.SH", &data, as_of);
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].value, 0.3);
-    }
-
     fn req(domain: &str, capability: Option<&str>) -> Request {
         Request {
             action: "read".to_string(),
@@ -354,24 +506,19 @@ mod tests {
     }
 
     #[test]
-    fn domain_default_resolves_to_implemented_capability() {
+    fn domain_default_resolves_to_capability() {
         let cap = resolve_capability(&req("daily", None)).unwrap();
-        assert_eq!(cap.id, A_SHARE_PRICES_HISTORICAL);
-        assert!(matches!(
-            Executable::resolve(cap),
-            Ok(Executable::DailyHistorical)
-        ));
-        let cap = resolve_capability(&req("corporate_action", None)).unwrap();
-        assert_eq!(cap.id, A_SHARE_CORPORATE_ACTIONS_ADJUSTMENT_FACTORS);
+        assert_eq!(cap.id, "a-share/prices/historical");
+        let cap = resolve_capability(&req("special_data", None)).unwrap();
+        assert_eq!(cap.id, "a-share/special-data/limit-up-pool");
     }
 
     #[test]
-    fn explicit_pending_capability_is_rejected_without_http() {
-        let cap = resolve_capability(&req("daily", Some("a-share/prices/snapshot"))).unwrap();
-        assert_eq!(
-            Executable::resolve(cap).unwrap_err().code(),
-            "fuyao.capability_pending"
-        );
+    fn pending_capability_is_rejected_without_http() {
+        let err = resolve_capability(&req("meta", Some("meta/tickers/search"))).unwrap_err();
+        assert_eq!(err.code(), "fuyao.capability_pending");
+        let cap = capabilities::find("meta/tickers/search").unwrap();
+        assert_eq!(cap.status, Status::Pending);
     }
 
     #[test]
@@ -393,8 +540,71 @@ mod tests {
     }
 
     #[test]
-    fn pending_domain_without_capability_stays_unsupported() {
-        let err = resolve_capability(&req("tick", None)).unwrap_err();
-        assert_eq!(err.code(), "fuyao.domain_unsupported");
+    fn multi_field_rows_keep_fields_and_pit() {
+        let as_of = parse_as_of("2026-12-11T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/prices/historical").unwrap();
+        let data = json!({"item": [
+            {"date_ms": as_of - 86_400_000, "close_price": 10.5, "open_price": 10.0, "volume": 100},
+            {"date_ms": as_of + 86_400_000, "close_price": 99.0},
+        ]});
+        let rows = rows_for(cap, &["600519.SH".to_string()], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].value, 10.5);
+        let fields = rows[0].fields.as_ref().unwrap();
+        assert_eq!(fields.get("open_price"), Some(&10.0));
+        assert_eq!(fields.get("volume"), Some(&100.0));
+    }
+
+    #[test]
+    fn batch_rows_use_group_symbol() {
+        let as_of = parse_as_of("2026-12-11T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/prices/historical-batch").unwrap();
+        let data = json!({"item": [
+            {"thscode": "600519.SH", "timestamp": as_of, "item": [{"date_ms": as_of - 1, "close_price": 10.5}]},
+            {"thscode": "000001.SZ", "timestamp": as_of, "item": [{"date_ms": as_of - 2, "close_price": 7.0}]},
+        ]});
+        let rows = rows_for(cap, &["600519.SH".to_string(), "000001.SZ".to_string()], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().any(|row| row.symbol == "600519.SH" && row.value == 10.5));
+        assert!(rows.iter().any(|row| row.symbol == "000001.SZ" && row.value == 7.0));
+    }
+
+    #[test]
+    fn cross_sectional_rows_use_as_of() {
+        let as_of = parse_as_of("2026-12-11T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
+        let data = json!({"item": [{"thscode": "600519.SH", "last_price": 1277.8, "open_times": 2}]});
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].event_time, "2026-12-11T15:00:00");
+        assert_eq!(rows[0].fields.as_ref().unwrap().get("open_times"), Some(&2.0));
+    }
+
+    #[test]
+    fn time_strings_normalize_to_contract() {
+        assert_eq!(
+            normalize_time(&json!("2026-09-10")).as_deref(),
+            Some("2026-09-10T00:00:00")
+        );
+        assert_eq!(
+            normalize_time(&json!("20260910")).as_deref(),
+            Some("2026-09-10T00:00:00")
+        );
+        assert_eq!(
+            normalize_time(&json!("2026-09-10T09:30:00")).as_deref(),
+            Some("2026-09-10T09:30:00")
+        );
+    }
+
+    #[test]
+    fn symbol_count_is_enforced_per_capability() {
+        let single = capabilities::find("a-share/prices/historical").unwrap();
+        assert!(validate_symbols(single, &[]).is_err());
+        assert!(validate_symbols(single, &["600519.SH".into(), "000001.SZ".into()]).is_err());
+        let batch = capabilities::find("a-share/prices/historical-batch").unwrap();
+        assert!(validate_symbols(batch, &[]).is_err());
+        assert!(validate_symbols(batch, &["600519.SH".into()]).is_ok());
+        let none = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
+        assert!(validate_symbols(none, &[]).is_ok());
     }
 }
