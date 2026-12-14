@@ -26,6 +26,10 @@
 - `meta` 检索与 `dump` 下载（6 个端点）保持 `fuyao.capability_pending`，待独立 action。
 - 同花顺客户端专属端点（13 个，含高频动向）仍为 `fuyao.capability_not_public`。
 
+### 说明
+
+- `v0.1.0` 的 tag 指向的提交当时 `cargo test` 未通过（清单改名未随提交落地）；该 tag 已推送，按“不改写历史”保留，`v0.2.0` 起为绿色发布基线。
+
 ## [0.2.0] - 2026-12-13
 
 ### 新增
