@@ -299,6 +299,16 @@ fn rows_for(
                 }
             }
         }
+        "deep" => {
+            let nested_key = spec.nested_key.as_deref().unwrap_or("item");
+            for group in data.as_array().into_iter().flatten() {
+                for sub in array(group, &spec.list_key) {
+                    for record in array(sub, nested_key) {
+                        records.push((record, None));
+                    }
+                }
+            }
+        }
         "root" => {
             if let Value::Array(items) = data {
                 for record in items {

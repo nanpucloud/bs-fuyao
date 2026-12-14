@@ -2105,7 +2105,7 @@
    "kind": "item",
    "list_key": "",
    "symbol": "request",
-   "time": "report_period",
+   "time": "as_of",
    "value": "ratio_pct",
    "fields": []
   }
@@ -2207,7 +2207,7 @@
    }
   ],
   "rows": {
-   "kind": "nested",
+   "kind": "deep",
    "list_key": "sub_tab",
    "nested_key": "fund_list",
    "symbol": "thscode",
@@ -2355,7 +2355,7 @@
    "kind": "item",
    "list_key": "",
    "symbol": "thscode",
-   "time": "end_date",
+   "time": "as_of",
    "value": "presence",
    "fields": []
   }
@@ -2399,7 +2399,7 @@
    "kind": "item",
    "list_key": "",
    "symbol": "thscode",
-   "time": "end_date",
+   "time": "as_of",
    "value": "presence",
    "fields": []
   }
@@ -2432,7 +2432,7 @@
    "kind": "item",
    "list_key": "",
    "symbol": "thscode",
-   "time": "end_date",
+   "time": "as_of",
    "value": "margin_rate",
    "fields": [
     "list_date",
@@ -3118,7 +3118,7 @@
    "kind": "item",
    "list_key": "",
    "symbol": "thscode",
-   "time": "end_date",
+   "time": "as_of",
    "value": "presence",
    "fields": []
   }
