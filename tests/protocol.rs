@@ -308,3 +308,15 @@ async fn cross_sectional_capability_uses_as_of() {
     assert_eq!(value["rows"][0]["event_time"], AS_OF);
     assert_eq!(value["rows"][0]["symbol"], "600519.SH");
 }
+
+#[tokio::test]
+async fn no_data_code_returns_empty_rows() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_EMPTY", "test-key");
+    let body = http_ok(&json!({"code": 3002, "message": "数据未就绪", "data": null}));
+    let mock = Mock::start(vec![body]);
+    let out = request(&mock.base_url, "BS_FUYAO_TEST_KEY_EMPTY", json!({}));
+    let (value, code) = handle(&out).await;
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["rows"].as_array().map(Vec::len), Some(0));
+}

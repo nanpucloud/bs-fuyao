@@ -321,8 +321,7 @@ fn rows_for(
             } else {
                 record
                     .get(&spec.symbol)
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
+                    .and_then(symbol_text)
                     .filter(|value| !value.is_empty())
                     .unwrap_or_else(|| request_symbol.clone())
             }
@@ -377,6 +376,14 @@ fn array<'a>(data: &'a Value, key: &str) -> Vec<&'a Value> {
         .and_then(Value::as_array)
         .map(|items| items.iter().collect())
         .unwrap_or_default()
+}
+
+fn symbol_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(text) if !text.is_empty() => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    }
 }
 
 fn as_f64(value: &Value) -> Option<f64> {

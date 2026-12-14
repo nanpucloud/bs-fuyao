@@ -10,9 +10,9 @@
 | HTTP 引擎（GET + `X-api-key` + 信封 + 15 QPS 串行闸 + 可重试码退避） | 已实现，移植自 `protocol-fuyao`（Apache-2.0，见 `NOTICE`） |
 | 能力注册表（`src/capabilities.json`，fuyao 全部 130 个 GET 端点） | 已实现，见 `docs/能力映射-v1.md` |
 | 铂书 14 个数据域（六域 + B117 八域） | 已实现，每域有默认能力 |
-| 公开数据端点（113 个） | 已实现：参数映射 + 行映射（`value` + `fields`） |
+| 公开数据端点（111 个） | 已实现：参数映射 + 行映射（`value` + `fields`） |
 | `meta` 检索 / `dump` 下载（6 个） | 已登记，调用返回 `fuyao.capability_pending`，待独立 action |
-| 同花顺客户端专属端点（11 个） | 只登记不请求，调用返回 `fuyao.capability_not_public` |
+| 同花顺客户端专属端点（13 个） | 只登记不请求，调用返回 `fuyao.capability_not_public` |
 | 被铂书直接装载 | **可用**（B72 编译型泳道，仅官方档；签名需官方私钥） |
 
 ## 协议

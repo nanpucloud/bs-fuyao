@@ -7,13 +7,14 @@
 
 ### 新增
 
-- 14 域全覆盖：内核 B116/B117 落地后，插件接入 113 个公开数据端点（六域 + `index` /
+- 14 域覆盖：内核 B116/B117 落地后，插件接入 111 个公开数据端点（六域 + `index` /
   `market` / `special_data` / `news` / `fund` / `futures` / `options` / `hk_ipo`）。
 - 多字段行：端点按 `{"value":…, "fields":{…}}` 输出，`value` 为主数值，其余数值进 `fields`；
   横截面数据按 D-47 把 `event_time` 设为请求的 `as_of`。
 - 配置新增 `params`：端点可选参数（`period`/`status`/`date`/`tag_id` 等）原样进 query。
 - 能力注册表迁移到 `src/capabilities.json`，`docs/能力映射-v1.md` 由脚本从 JSON 生成。
 - 错误码新增 `fuyao.capability_mapping`（注册表行映射缺失）。
+- 上游 `3002 数据未就绪` 按空结果返回，不再当作调用失败。
 
 ### 变更
 
@@ -23,7 +24,7 @@
 ### 未支持
 
 - `meta` 检索与 `dump` 下载（6 个端点）保持 `fuyao.capability_pending`，待独立 action。
-- 同花顺客户端专属端点（11 个）仍为 `fuyao.capability_not_public`。
+- 同花顺客户端专属端点（13 个，含高频动向）仍为 `fuyao.capability_not_public`。
 
 ## [0.2.0] - 2026-12-13
 

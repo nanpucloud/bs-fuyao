@@ -131,7 +131,6 @@ pub fn domain_default(domain: CapabilityDomain) -> Option<&'static Capability> {
     let id = match domain {
         CapabilityDomain::Daily => "a-share/prices/historical",
         CapabilityDomain::CorporateAction => "a-share/corporate-actions/adjustment-factors",
-        CapabilityDomain::Tick => "a-share/high-frequency/intraday",
         CapabilityDomain::Fundamental => "a-share/financials/income-statements",
         CapabilityDomain::Index => "a-share-index/prices/historical",
         CapabilityDomain::Market => "a-share/calendar/trading-days",
@@ -141,9 +140,11 @@ pub fn domain_default(domain: CapabilityDomain) -> Option<&'static Capability> {
         CapabilityDomain::Futures => "futures/prices/daily",
         CapabilityDomain::Options => "options/prices/daily",
         CapabilityDomain::HkIpo => "hk-share/ipo/calendar-list",
-        CapabilityDomain::Fx | CapabilityDomain::Macro | CapabilityDomain::Meta | CapabilityDomain::Dump => {
-            return None
-        }
+        CapabilityDomain::Fx
+        | CapabilityDomain::Macro
+        | CapabilityDomain::Tick
+        | CapabilityDomain::Meta
+        | CapabilityDomain::Dump => return None,
     };
     find(id)
 }
@@ -182,7 +183,7 @@ mod tests {
             assert!(cap.endpoint.starts_with("/api/"), "端点应以 /api/ 开头：{}", cap.endpoint);
         }
         let count = all().iter().filter(|cap| !cap.is_public()).count();
-        assert_eq!(count, 11, "客户端专属能力数量变化时同步文档与 README");
+        assert_eq!(count, 13, "客户端专属能力数量变化时同步文档与 README");
     }
 
     #[test]
@@ -236,7 +237,6 @@ mod tests {
         for domain in [
             CapabilityDomain::Daily,
             CapabilityDomain::CorporateAction,
-            CapabilityDomain::Tick,
             CapabilityDomain::Fundamental,
             CapabilityDomain::Index,
             CapabilityDomain::Market,
@@ -256,7 +256,11 @@ mod tests {
                 Status::Implemented | Status::Pending
             ));
         }
-        for domain in [CapabilityDomain::Fx, CapabilityDomain::Macro] {
+        for domain in [
+            CapabilityDomain::Fx,
+            CapabilityDomain::Macro,
+            CapabilityDomain::Tick,
+        ] {
             assert!(domain.is_kernel_domain());
             assert!(domain_default(domain).is_none(), "{} 不应有默认能力", domain.label());
         }

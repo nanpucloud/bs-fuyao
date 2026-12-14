@@ -44,7 +44,7 @@ mkdir -p "${STAGE}/bin"
 cp manifest.example.json "${STAGE}/manifest.json"
 cp config.schema.json "${STAGE}/config.schema.json"
 cp target/release/bs-fuyao-engine "${STAGE}/bin/bs-fuyao-engine"
-(cd dist && zip -qr "${NAME}.zip" "$NAME")
+(cd "$STAGE" && zip -qr "../${NAME}.zip" .)
 (cd dist && sha256sum "${NAME}.zip" > SHA256SUMS)
 
 if [ "$NO_TAG" -eq 0 ]; then

@@ -13,7 +13,7 @@ use serde_json::Value;
 pub const DEFAULT_BASE: &str = "https://fuyao.aicubes.cn";
 pub const DEFAULT_MIN_INTERVAL_MS: u64 = 1000 / 15;
 pub const DEFAULT_BACKOFF_MS: u64 = 500;
-const RETRYABLE_CODES: &[i64] = &[3002, 4001, 5001, 5002, 5003];
+const RETRYABLE_CODES: &[i64] = &[4001, 5001, 5002, 5003];
 const MAX_ATTEMPTS: usize = 3;
 
 /// 一次调用完整信封的结果；`ok=false` 时 `code`/`message`/`http_status` 尽量带回。
@@ -98,6 +98,15 @@ impl FuyaoClient {
                             data: envelope.get("data").cloned().unwrap_or(Value::Null),
                             code: Some(0),
                             message: None,
+                            http_status: Some(status),
+                        };
+                    }
+                    if code == 3002 {
+                        return CallResult {
+                            ok: true,
+                            data: Value::Null,
+                            code: Some(3002),
+                            message: Some("数据未就绪，按空结果返回".to_string()),
                             http_status: Some(status),
                         };
                     }

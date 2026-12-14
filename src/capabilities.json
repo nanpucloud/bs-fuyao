@@ -258,7 +258,7 @@
   "rows": {
    "kind": "item",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "date",
    "time": "date_ms",
    "value": "date_ms",
    "fields": []
@@ -576,65 +576,20 @@
   }
  },
  {
-  "id": "a-share/high-frequency/historical",
+  "id": "@a-share/high-frequency/historical",
   "endpoint": "/api/a-share/high-frequency/historical",
   "domain": "tick",
-  "status": "implemented",
-  "params": [
-   {
-    "name": "thscode",
-    "source": "symbol"
-   },
-   {
-    "name": "interval",
-    "source": "const:1d"
-   },
-   {
-    "name": "start",
-    "source": "window_start_ms"
-   },
-   {
-    "name": "end",
-    "source": "window_end_ms"
-   }
-  ],
-  "rows": {
-   "kind": "item",
-   "list_key": "",
-   "symbol": "request",
-   "time": "date_ms",
-   "value": "date_ms",
-   "fields": [
-    "hf_direction",
-    "hf_participation"
-   ]
-  }
+  "status": "not_public",
+  "params": [],
+  "rows": null
  },
  {
-  "id": "a-share/high-frequency/intraday",
+  "id": "@a-share/high-frequency/intraday",
   "endpoint": "/api/a-share/high-frequency/intraday",
   "domain": "tick",
-  "status": "implemented",
-  "params": [
-   {
-    "name": "thscode",
-    "source": "symbol"
-   },
-   {
-    "name": "date",
-    "source": "as_of_date"
-   }
-  ],
-  "rows": {
-   "kind": "item",
-   "list_key": "",
-   "symbol": "request",
-   "time": "date_ms",
-   "value": "date_ms",
-   "fields": [
-    "hf_direction"
-   ]
-  }
+  "status": "not_public",
+  "params": [],
+  "rows": null
  },
  {
   "id": "a-share/ipo/calendar-list",
@@ -853,7 +808,7 @@
   "rows": {
    "kind": "single",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "latest_date",
    "time": "as_of",
    "value": "presence",
    "fields": []
@@ -924,7 +879,7 @@
   "rows": {
    "kind": "single",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "department_id",
    "time": "as_of",
    "value": "presence",
    "fields": []
@@ -1371,7 +1326,7 @@
   "rows": {
    "kind": "root",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "indicator_code",
    "time": "as_of",
    "value": "id",
    "fields": [
@@ -2277,7 +2232,7 @@
   "rows": {
    "kind": "root",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "name",
    "time": "as_of",
    "value": "total_limit",
    "fields": [
@@ -2356,7 +2311,7 @@
   "rows": {
    "kind": "single",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "thscode",
    "time": "as_of",
    "value": "presence",
    "fields": []
@@ -2384,7 +2339,7 @@
   "rows": {
    "kind": "single",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "thscode",
    "time": "as_of",
    "value": "presence",
    "fields": []
@@ -2857,7 +2812,7 @@
   "rows": {
    "kind": "single",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "issue_code",
    "time": "as_of",
    "value": "lot_size",
    "fields": [
@@ -2903,7 +2858,7 @@
   "rows": {
    "kind": "list",
    "list_key": "items",
-   "symbol": "thscode",
+   "symbol": "event_id",
    "time": "as_of",
    "value": "presence",
    "fields": []
@@ -2927,7 +2882,7 @@
   "rows": {
    "kind": "single",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "encoded_seq",
    "time": "publish_time_ms",
    "value": "presence",
    "fields": []
@@ -2959,7 +2914,7 @@
   "rows": {
    "kind": "list",
    "list_key": "items",
-   "symbol": "request",
+   "symbol": "seq",
    "time": "publish_time_ms",
    "value": "presence",
    "fields": []
@@ -2987,7 +2942,7 @@
   "rows": {
    "kind": "list",
    "list_key": "items",
-   "symbol": "request",
+   "symbol": "seq",
    "time": "publish_time_ms",
    "value": "presence",
    "fields": []
@@ -3007,7 +2962,7 @@
   "rows": {
    "kind": "single",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "seq",
    "time": "as_of",
    "value": "presence",
    "fields": []
@@ -3095,7 +3050,7 @@
   "rows": {
    "kind": "list",
    "list_key": "items",
-   "symbol": "request",
+   "symbol": "seq",
    "time": "publish_time_ms",
    "value": "presence",
    "fields": []
@@ -3115,7 +3070,7 @@
   "rows": {
    "kind": "single",
    "list_key": "",
-   "symbol": "request",
+   "symbol": "thscode",
    "time": "as_of",
    "value": "presence",
    "fields": []
