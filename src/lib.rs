@@ -1,5 +1,6 @@
 //! bs-fuyao 引擎库：`handle` 是 compiled 泳道的唯一入口（JSON 进、JSON 出）。
 
+pub mod capabilities;
 pub mod client;
 pub mod domain;
 

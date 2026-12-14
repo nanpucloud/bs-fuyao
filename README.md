@@ -8,10 +8,12 @@
 | 项 | 状态 |
 |---|---|
 | HTTP 引擎（GET + `X-api-key` + 信封 + 15 QPS 串行闸 + 可重试码退避） | 已实现，移植自 `protocol-fuyao`（Apache-2.0，见 `NOTICE`） |
+| 能力注册表（`src/capabilities.rs`，fuyao 全部 130 个 GET 端点） | 已实现，见 `docs/能力映射-v1.md` |
 | `daily` 域（`/api/a-share/prices/historical`，单码、日线、PIT 过滤） | 已实现 |
 | `corporate_action` 域（`/api/a-share/corporate-actions/adjustment-factors`） | 已实现 |
-| `tick` / `fundamental` / `fx` | 显式拒绝（`fuyao.domain_unsupported`），不返回假数据 |
-| 被铂书直接装载 | **还不行**：铂书缺 compiled 泳道、数据源 ABI 缺 `symbols`/`config`/密钥通道（见下） |
+| 其余公开端点（117 个） | 已登记，调用返回 `fuyao.capability_pending`，待阶段 1/2 |
+| 同花顺客户端专属端点（11 个） | 只登记不请求，调用返回 `fuyao.capability_not_public` |
+| 被铂书直接装载 | **可用**（B72 编译型泳道，仅官方档；签名需官方私钥） |
 
 ## 协议
 
@@ -23,6 +25,7 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
 {
   "action": "read",
   "domain": "daily",
+  "capability": "a-share/prices/historical",
   "as_of": "2026-12-11T15:00:00",
   "symbols": ["600519.SH"],
   "config": {
@@ -35,6 +38,10 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
   }
 }
 ```
+
+`capability` 可省略：省略时取所属域的默认能力（`daily` → `a-share/prices/historical`，
+`corporate_action` → `a-share/corporate-actions/adjustment-factors`）。完整能力树见
+[`docs/能力映射-v1.md`](docs/能力映射-v1.md)。
 
 成功（退出码 0）：
 
@@ -49,7 +56,9 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
 ```
 
 稳定错误码：`fuyao.invalid_payload`、`fuyao.invalid_action`、`fuyao.invalid_as_of`、
-`fuyao.domain_unsupported`、`fuyao.symbol_count`、`fuyao.missing_api_key`、`fuyao.upstream`。
+`fuyao.domain_unsupported`、`fuyao.capability_unknown`、`fuyao.capability_pending`、
+`fuyao.capability_not_public`、`fuyao.capability_domain_mismatch`、`fuyao.symbol_count`、
+`fuyao.missing_api_key`、`fuyao.upstream`。
 
 约定：
 
@@ -60,7 +69,7 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
 ## 构建与测试
 
 ```bash
-cargo test --offline        # 6 单测 + 8 端到端（本地 mock HTTP，不联网）
+cargo test --offline        # 单测 + 端到端（本地 mock HTTP，不联网）
 cargo build --release --offline
 ./target/release/bs-fuyao-engine <<'EOF'
 {"action":"read","domain":"tick","as_of":"2026-12-11","symbols":["600519.SH"]}
@@ -71,22 +80,28 @@ release 二进制约 3.9 MB，低于插件包单文件 50 MB 上限。
 
 ## 版本管理
 
-- 单一真源是 `Cargo.toml` 的 `version`；`--version`、`manifest.proposed.json`、`CHANGELOG.md`
+- 单一真源是 `Cargo.toml` 的 `version`；`--version`、`manifest.example.json`、`CHANGELOG.md`
   与 git tag 由 `tests/version.rs` 机检，不一致即 `cargo test` 变红。
+- 能力树由 `src/capabilities.rs` 维护，`docs/能力映射-v1.md` 由 `scripts/capability_doc.py`
+  生成；`tests/version.rs` 校验文档与注册表一致。
 - 发布用 `scripts/release.sh`（测试 → release 构建 → `dist/` 打包 + `SHA256SUMS` → annotated tag）；
   签名必须离线人工完成，脚本不接触私钥。
 - 版本规则、兼容矩阵、升级/回滚流程见 `docs/版本策略-v1.md`。
 
-## 与铂书的接线（未完成，分两块）
+## 接入铂书（B72 已支持）
 
-1. **编译型泳道**：`manifest` 用 `abi: "compiled"` + `entry` 指向二进制 + `sandbox` 声明；
-   安装器验签覆盖二进制字节，装载器 spawn 二进制并喂 JSON。当前铂书对 `compiled`
-   一律 `LANE_UNSUPPORTED`（`src/boshu/plugins/context.py:274`），且安装器只认 `plugin.py`。
-2. **数据源 ABI v2**：当前数据页只传 `{action, domain, as_of}`；需要加 `symbols` 与 `config`，
-   并给官方编译插件一条密钥通道（建议内核从 secrets 注入环境变量，记为 SEC-4 官方档例外）。
+1. `cargo build --release`，把二进制放进插件包（`bin/` 下），按 `manifest.example.json` 写清单：
+   `abi: "compiled"`、`entry: "bin/<engine>"`、`sandbox`、`secrets`（如 `["BOSHU_FUYAO_API_KEY"]`）。
+2. 用官方私钥对 **二进制字节** 签名，填 `public_key`/`signature`；公钥必须同时在该用户
+   `config/whitelist.json` 的 `allowed` 与 `official` 里。
+3. zip 根目录放 `manifest.json`、`bin/<engine>`、`config.schema.json`，在 `/plugins.html`
+   或 `POST /api/plugins/install` 安装；`boshu plugins` 应显示 `loaded`。
+4. 安装后到 `/plugins.html` 点该插件的「配置」：填接口地址、回看天数等，密钥框里填你
+   自己从官方站申请的 Key；保存写 `secrets/plugins/<id>.toml`（0600），只注入该插件，
+   页面不会回显 Key。留空表示不修改。
+5. 配置面板字段来自本仓库 `config.schema.json`，`manifest.links` 提供「官方文档 / 申请 API Key」链接。
 
-两块落地前，本引擎只能手工跑通，不能被 `/data.html` 选为权威源。
-`manifest.proposed.json` 是目标形态的示例，不是当前可安装的清单。
+`manifest.example.json` 是示例，`public_key`/`signature` 需用官方密钥补齐。
 
 ## 许可
 

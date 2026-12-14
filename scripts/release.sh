@@ -41,7 +41,7 @@ cargo build --release --offline
 
 rm -rf "$STAGE" "dist/${NAME}.zip" dist/SHA256SUMS
 mkdir -p "${STAGE}/bin"
-cp manifest.proposed.json "${STAGE}/manifest.json"
+cp manifest.example.json "${STAGE}/manifest.json"
 cp config.schema.json "${STAGE}/config.schema.json"
 cp target/release/bs-fuyao-engine "${STAGE}/bin/bs-fuyao-engine"
 (cd dist && zip -qr "${NAME}.zip" "$NAME")

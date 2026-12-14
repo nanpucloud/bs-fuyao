@@ -1,0 +1,49 @@
+{
+  "id": "bs-fuyao-source",
+  "version": "0.2.0",
+  "api": "1",
+  "abi": "compiled",
+  "compat": ">=0.200",
+  "permissions": [],
+  "config_schema": "config.schema.json",
+  "provides": [
+    "data_sources"
+  ],
+  "entry": "bin/bs-fuyao-engine",
+  "sandbox": {
+    "os": "none",
+    "reason": "数据源温/冷路径；compiled 泳道尚无 OS 级沙箱，按 D-18 只作声明"
+  },
+  "public_key": "<待确认：官方签名公钥 hex>",
+  "signature": "<待确认：对二进制字节的 Ed25519 签名 hex>",
+  "links": {
+    "docs": "https://fuyao.aicubes.cn/docs/",
+    "api_key": "https://fuyao.aicubes.cn/admin/"
+  },
+  "ui": {
+    "summary": "填入 Fuyao 密钥后，可在铂书里读取沪深股票日线与除复权事件。",
+    "capabilities": [
+      "沪深股票日线：开盘、最高、最低、收盘、成交量、成交额",
+      "复权方式：不复权 / 前复权 / 后复权",
+      "除复权事件：现金分红、送股/配股",
+      "按知识时点读取，适合回测",
+      "单只标的、日线、最多 10 年窗口",
+      "默认每秒 15 次请求，自动退避"
+    ],
+    "primary_secret": "BOSHU_FUYAO_API_KEY",
+    "primary_label": "Fuyao 密钥",
+    "key_url": "https://fuyao.aicubes.cn/admin",
+    "advanced": [
+      "base_url",
+      "lookback_days",
+      "adjust",
+      "min_interval_ms",
+      "backoff_ms"
+    ],
+    "sample": {
+      "domain": "daily",
+      "symbol": "600519.SH",
+      "label": "试读贵州茅台日线"
+    }
+  }
+}

@@ -11,6 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: 能力文档与注册表一致
+        run: python3 scripts/capability_doc.py && git diff --exit-code docs/能力映射-v1.md
       - name: 版本一致性 + 测试
         run: cargo test --locked
       - name: release 构建

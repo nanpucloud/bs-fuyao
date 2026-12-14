@@ -1,37 +1,47 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "bs-fuyao config",
+  "title": "Fuyao 插件配置",
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "base_url": {
       "type": "string",
-      "description": "fuyao 基址；留空用 https://fuyao.aicubes.cn"
+      "description": "接口地址；留空使用 Fuyao 官方地址",
+      "title": "接口地址"
     },
     "api_key_env": {
       "type": "string",
-      "description": "存放 API Key 的环境变量名；默认 BOSHU_FUYAO_API_KEY"
+      "description": "存放密钥的环境变量名；默认 BOSHU_FUYAO_API_KEY",
+      "title": "密钥环境变量名"
     },
     "lookback_days": {
       "type": "integer",
       "minimum": 0,
       "maximum": 3650,
-      "description": "相对 as_of 的回看天数，默认 5"
+      "description": "相对 as_of 的回看天数，默认 5",
+      "title": "回看天数"
     },
     "adjust": {
       "type": "string",
-      "enum": ["none", "forward", "backward"],
-      "description": "日线复权口径，默认 none"
+      "enum": [
+        "none",
+        "forward",
+        "backward"
+      ],
+      "description": "日线复权口径，默认不复权",
+      "title": "复权口径"
     },
     "min_interval_ms": {
       "type": "integer",
       "minimum": 0,
-      "description": "串行闸最小间隔毫秒，默认 66（15 QPS）"
+      "description": "最小请求间隔（毫秒），默认 66",
+      "title": "限速间隔（毫秒）"
     },
     "backoff_ms": {
       "type": "integer",
       "minimum": 0,
-      "description": "重试退避基数毫秒，默认 500"
+      "description": "重试退避基数（毫秒），默认 500",
+      "title": "重试退避（毫秒）"
     }
   }
 }
