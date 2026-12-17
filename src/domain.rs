@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use thiserror::Error;
@@ -435,7 +435,15 @@ fn normalize_time(value: &Value) -> Option<String> {
                 return None;
             }
             if text.len() >= 19 && text.as_bytes()[10] == b'T' {
-                return Some(text[..19].to_string());
+                let head = &text[..19];
+                if head.ends_with("00:00:00") {
+                    return Some(head.to_string());
+                }
+                if let Ok(naive) = NaiveDateTime::parse_from_str(head, "%Y-%m-%dT%H:%M:%S") {
+                    let utc = Utc.from_utc_datetime(&naive) - chrono::Duration::hours(8);
+                    return Some(utc.format("%Y-%m-%dT%H:%M:%S").to_string());
+                }
+                return Some(head.to_string());
             }
             if text.len() == 10 && text.as_bytes()[4] == b'-' && text.as_bytes()[7] == b'-' {
                 return Some(format!("{text}T00:00:00"));
@@ -480,19 +488,18 @@ fn parse_as_of(raw: &str) -> Result<i64, EngineError> {
                 .map(|date| date.and_hms_opt(0, 0, 0).expect("00:00:00 合法"))
         })
         .map_err(|_| EngineError::InvalidAsOf)?;
-    Ok(shanghai()
-        .from_local_datetime(&naive)
-        .single()
-        .expect("+08:00 无夏令时")
-        .timestamp_millis())
+    Ok(Utc.from_utc_datetime(&naive).timestamp_millis())
 }
 
 fn format_ms(ms: i64) -> String {
     match DateTime::<Utc>::from_timestamp_millis(ms) {
-        Some(dt) => dt
-            .with_timezone(&shanghai())
-            .format("%Y-%m-%dT%H:%M:%S")
-            .to_string(),
+        Some(dt) => {
+            let sh = dt.with_timezone(&shanghai());
+            if sh.time() == NaiveTime::MIN {
+                return format!("{}T00:00:00", sh.format("%Y-%m-%d"));
+            }
+            dt.format("%Y-%m-%dT%H:%M:%S").to_string()
+        }
         None => String::new(),
     }
 }
@@ -658,7 +665,7 @@ mod tests {
         );
         assert_eq!(
             normalize_time(&json!("2026-09-10T09:30:00")).as_deref(),
-            Some("2026-09-10T09:30:00")
+            Some("2026-09-10T01:30:00")
         );
     }
 

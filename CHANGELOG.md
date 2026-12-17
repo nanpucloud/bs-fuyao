@@ -3,6 +3,17 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.4.0] - 2026-12-17
+
+### 变更（破坏性）
+
+- 事件时点统一折 UTC：`as_of` 按 UTC 解析，`event_time` 输出 UTC；上游北京墙钟的时分秒减 8 小时，纯日期保持 `T00:00:00`。`window` 仍按 Asia/Shanghai 取交易日。
+- 行映射文档与 README 同步 UTC 口径；能力清单不变（111 个已实现）。
+
+### 测试
+
+- 更新 `time_strings_normalize_to_contract` 的 UTC 断言；`cargo test --workspace` 全绿。
+
 ## [0.3.3] - 2026-12-17
 
 ### 修复

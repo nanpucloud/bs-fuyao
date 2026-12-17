@@ -96,7 +96,7 @@ def render(caps: list[dict]) -> str:
         "- **客户端专属**：官方标注「仅供同花顺 AI 客户端 / 暂未开放外部接入」，"
         "调用返回 `fuyao.capability_not_public`，不发起请求。",
         "",
-        "行映射约定：`event_time` 统一为 `YYYY-MM-DDTHH:MM:SS`（Asia/Shanghai）；"
+        "行映射约定：`event_time` 统一为 `YYYY-MM-DDTHH:MM:SS`（UTC，上游北京墙钟已折算）；"
         "横截面数据（涨停池、热榜、龙虎榜、快照）用请求的 `as_of`；"
         "`value` 是主数值字段，其余数值进 `fields`，非数值字段不入行。",
         "",

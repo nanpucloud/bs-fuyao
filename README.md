@@ -65,7 +65,7 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
 约定：
 
 - 单码端点恰好 1 个标的；批量端点 1..=10 个（`thscodes`）；无标的参数的横截面端点忽略 `symbols`。
-- PIT：只返回 `event_time <= as_of` 的行，`as_of` 按 `Asia/Shanghai` 解释。
+- PIT：只返回 `event_time <= as_of` 的行，`as_of` 按 UTC 解释，上游北京墙钟的事件时点折算为 UTC。
 - 横截面数据（涨停池、热榜、龙虎榜、快照）按内核 D-47 把 `event_time` 设为请求的 `as_of`。
 - 行里 `value` 是主数值，其余数值字段进 `fields`；非数值字段（名称、文本）不入行。
 - Key 只从环境变量（默认 `BOSHU_FUYAO_API_KEY`）读，**不接受**放在请求体里，也不写 stdout/stderr。
