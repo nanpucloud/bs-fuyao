@@ -3,6 +3,12 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.3.1] - 2026-12-17
+
+### 修复
+
+- manifest 补 data_capabilities：111 个已实现能力按 11 个域登记（此前清单未声明，装进铂书后能力数为 0）。
+
 ## [0.3.0] - 2026-12-14
 
 ### 新增
