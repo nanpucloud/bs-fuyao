@@ -3,6 +3,12 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.3.3] - 2026-12-17
+
+### 修复
+
+- 配置页中文名改为「扶摇」（此前显示 Fuyao 拼音）。
+
 ## [0.3.2] - 2026-12-17
 
 ### 修复

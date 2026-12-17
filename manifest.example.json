@@ -1,6 +1,6 @@
 {
   "id": "bs-fuyao-source",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "api": "1",
   "abi": "compiled",
   "compat": ">=0.200",
@@ -24,7 +24,7 @@
     "api_key": "https://fuyao.aicubes.cn/admin/"
   },
   "ui": {
-    "summary": "填入 Fuyao 密钥后，可在铂书里读取 A 股、指数、基金、期货、期权、资讯等 14 个数据域。",
+    "summary": "填入 扶摇 密钥后，可在铂书里读取 A 股、指数、基金、期货、期权、资讯等 14 个数据域。",
     "capabilities": [
       "A 股日线/快照/除复权：OHLCV、复权、分红送股",
       "财务三表与指标、估值快照",
@@ -37,7 +37,7 @@
       "默认每秒 15 次请求，自动退避"
     ],
     "primary_secret": "BOSHU_FUYAO_API_KEY",
-    "primary_label": "Fuyao 密钥",
+    "primary_label": "扶摇 密钥",
     "key_url": "https://fuyao.aicubes.cn/admin",
     "advanced": [
       "base_url",
