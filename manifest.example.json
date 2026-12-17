@@ -1,6 +1,6 @@
 {
   "id": "bs-fuyao-source",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "api": "1",
   "abi": "compiled",
   "compat": ">=0.200",
@@ -52,5 +52,473 @@
       "symbol": "600519.SH",
       "label": "试读贵州茅台日线"
     }
+  },
+  "data_capabilities": {
+    "daily": [
+      {
+        "id": "a-share/prices/historical",
+        "label": "a-share/prices/historical"
+      },
+      {
+        "id": "a-share/prices/historical-batch",
+        "label": "a-share/prices/historical-batch"
+      },
+      {
+        "id": "a-share/prices/snapshot",
+        "label": "a-share/prices/snapshot"
+      }
+    ],
+    "fundamental": [
+      {
+        "id": "a-share/financials/balance-sheets",
+        "label": "a-share/financials/balance-sheets"
+      },
+      {
+        "id": "a-share/financials/balance-sheets-batch",
+        "label": "a-share/financials/balance-sheets-batch"
+      },
+      {
+        "id": "a-share/financials/cash-flow-statements",
+        "label": "a-share/financials/cash-flow-statements"
+      },
+      {
+        "id": "a-share/financials/cash-flow-statements-batch",
+        "label": "a-share/financials/cash-flow-statements-batch"
+      },
+      {
+        "id": "a-share/financials/income-statements",
+        "label": "a-share/financials/income-statements"
+      },
+      {
+        "id": "a-share/financials/income-statements-batch",
+        "label": "a-share/financials/income-statements-batch"
+      },
+      {
+        "id": "a-share/financials/indicators",
+        "label": "a-share/financials/indicators"
+      },
+      {
+        "id": "a-share/valuations/snapshot",
+        "label": "a-share/valuations/snapshot"
+      }
+    ],
+    "corporate_action": [
+      {
+        "id": "a-share/corporate-actions/adjustment-factors",
+        "label": "a-share/corporate-actions/adjustment-factors"
+      }
+    ],
+    "index": [
+      {
+        "id": "a-share-index/catalog/ths-index-list",
+        "label": "a-share-index/catalog/ths-index-list"
+      },
+      {
+        "id": "a-share-index/constituents/ths-index-list-by-stock",
+        "label": "a-share-index/constituents/ths-index-list-by-stock"
+      },
+      {
+        "id": "a-share-index/constituents/ths-stock-list",
+        "label": "a-share-index/constituents/ths-stock-list"
+      },
+      {
+        "id": "a-share-index/prices/historical",
+        "label": "a-share-index/prices/historical"
+      },
+      {
+        "id": "a-share-index/prices/historical-batch",
+        "label": "a-share-index/prices/historical-batch"
+      },
+      {
+        "id": "a-share-index/prices/snapshot",
+        "label": "a-share-index/prices/snapshot"
+      }
+    ],
+    "market": [
+      {
+        "id": "a-share/auction/short-term-benchmark",
+        "label": "a-share/auction/short-term-benchmark"
+      },
+      {
+        "id": "a-share/auction/snapshot",
+        "label": "a-share/auction/snapshot"
+      },
+      {
+        "id": "a-share/calendar/trading-days",
+        "label": "a-share/calendar/trading-days"
+      },
+      {
+        "id": "a-share/ipo/calendar-list",
+        "label": "a-share/ipo/calendar-list"
+      }
+    ],
+    "special_data": [
+      {
+        "id": "a-share/special-data/abnormal-monitor-list",
+        "label": "a-share/special-data/abnormal-monitor-list"
+      },
+      {
+        "id": "a-share/special-data/anomaly-analysis-list",
+        "label": "a-share/special-data/anomaly-analysis-list"
+      },
+      {
+        "id": "a-share/special-data/anomaly-analysis-stock",
+        "label": "a-share/special-data/anomaly-analysis-stock"
+      },
+      {
+        "id": "a-share/special-data/auction-opportunity-dates",
+        "label": "a-share/special-data/auction-opportunity-dates"
+      },
+      {
+        "id": "a-share/special-data/auction-stock-opportunities",
+        "label": "a-share/special-data/auction-stock-opportunities"
+      },
+      {
+        "id": "a-share/special-data/dragon-tiger-department-classic-record",
+        "label": "a-share/special-data/dragon-tiger-department-classic-record"
+      },
+      {
+        "id": "a-share/special-data/dragon-tiger-department-history",
+        "label": "a-share/special-data/dragon-tiger-department-history"
+      },
+      {
+        "id": "a-share/special-data/dragon-tiger-list",
+        "label": "a-share/special-data/dragon-tiger-list"
+      },
+      {
+        "id": "a-share/special-data/dragon-tiger-stock-institution",
+        "label": "a-share/special-data/dragon-tiger-stock-institution"
+      },
+      {
+        "id": "a-share/special-data/hot-stock-list",
+        "label": "a-share/special-data/hot-stock-list"
+      },
+      {
+        "id": "a-share/special-data/hot-stock-list-history",
+        "label": "a-share/special-data/hot-stock-list-history"
+      },
+      {
+        "id": "a-share/special-data/hot-stock-rank-trend",
+        "label": "a-share/special-data/hot-stock-rank-trend"
+      },
+      {
+        "id": "a-share/special-data/limit-break-pool",
+        "label": "a-share/special-data/limit-break-pool"
+      },
+      {
+        "id": "a-share/special-data/limit-down-pool",
+        "label": "a-share/special-data/limit-down-pool"
+      },
+      {
+        "id": "a-share/special-data/limit-up-ladder",
+        "label": "a-share/special-data/limit-up-ladder"
+      },
+      {
+        "id": "a-share/special-data/limit-up-pool",
+        "label": "a-share/special-data/limit-up-pool"
+      },
+      {
+        "id": "a-share/special-data/limit-up-statistics",
+        "label": "a-share/special-data/limit-up-statistics"
+      },
+      {
+        "id": "a-share/special-data/skyrocket-list",
+        "label": "a-share/special-data/skyrocket-list"
+      }
+    ],
+    "news": [
+      {
+        "id": "news/anomaly/analysis",
+        "label": "news/anomaly/analysis"
+      },
+      {
+        "id": "news/article/detail",
+        "label": "news/article/detail"
+      },
+      {
+        "id": "news/flash/list",
+        "label": "news/flash/list"
+      },
+      {
+        "id": "news/flash/refresh",
+        "label": "news/flash/refresh"
+      },
+      {
+        "id": "news/notice/detail",
+        "label": "news/notice/detail"
+      },
+      {
+        "id": "news/notice/list",
+        "label": "news/notice/list"
+      },
+      {
+        "id": "news/stock/timeline-list",
+        "label": "news/stock/timeline-list"
+      },
+      {
+        "id": "news/topic/hot-list",
+        "label": "news/topic/hot-list"
+      }
+    ],
+    "fund": [
+      {
+        "id": "fund/backtest/indicators",
+        "label": "fund/backtest/indicators"
+      },
+      {
+        "id": "fund/backtest/result",
+        "label": "fund/backtest/result"
+      },
+      {
+        "id": "fund/companies/detail",
+        "label": "fund/companies/detail"
+      },
+      {
+        "id": "fund/corporate-actions/dividends",
+        "label": "fund/corporate-actions/dividends"
+      },
+      {
+        "id": "fund/diagnostics/detail",
+        "label": "fund/diagnostics/detail"
+      },
+      {
+        "id": "fund/financials/balance-sheets",
+        "label": "fund/financials/balance-sheets"
+      },
+      {
+        "id": "fund/financials/income-statements",
+        "label": "fund/financials/income-statements"
+      },
+      {
+        "id": "fund/financials/indicators",
+        "label": "fund/financials/indicators"
+      },
+      {
+        "id": "fund/holders/detail",
+        "label": "fund/holders/detail"
+      },
+      {
+        "id": "fund/holders/top",
+        "label": "fund/holders/top"
+      },
+      {
+        "id": "fund/managers/detail",
+        "label": "fund/managers/detail"
+      },
+      {
+        "id": "fund/managers/experience",
+        "label": "fund/managers/experience"
+      },
+      {
+        "id": "fund/managers/investment-style",
+        "label": "fund/managers/investment-style"
+      },
+      {
+        "id": "fund/managers/performance",
+        "label": "fund/managers/performance"
+      },
+      {
+        "id": "fund/market/historical",
+        "label": "fund/market/historical"
+      },
+      {
+        "id": "fund/market/historical-batch",
+        "label": "fund/market/historical-batch"
+      },
+      {
+        "id": "fund/market/snapshot",
+        "label": "fund/market/snapshot"
+      },
+      {
+        "id": "fund/news/article-list",
+        "label": "fund/news/article-list"
+      },
+      {
+        "id": "fund/offerings/list",
+        "label": "fund/offerings/list"
+      },
+      {
+        "id": "fund/performance/drawdowns",
+        "label": "fund/performance/drawdowns"
+      },
+      {
+        "id": "fund/performance/indicators-historical",
+        "label": "fund/performance/indicators-historical"
+      },
+      {
+        "id": "fund/performance/nav",
+        "label": "fund/performance/nav"
+      },
+      {
+        "id": "fund/performance/nav-snapshot",
+        "label": "fund/performance/nav-snapshot"
+      },
+      {
+        "id": "fund/performance/returns",
+        "label": "fund/performance/returns"
+      },
+      {
+        "id": "fund/portfolio/asset-allocation",
+        "label": "fund/portfolio/asset-allocation"
+      },
+      {
+        "id": "fund/portfolio/bond-history",
+        "label": "fund/portfolio/bond-history"
+      },
+      {
+        "id": "fund/portfolio/bond-report-dates",
+        "label": "fund/portfolio/bond-report-dates"
+      },
+      {
+        "id": "fund/portfolio/holdings",
+        "label": "fund/portfolio/holdings"
+      },
+      {
+        "id": "fund/portfolio/industry-allocation",
+        "label": "fund/portfolio/industry-allocation"
+      },
+      {
+        "id": "fund/portfolio/stock-history",
+        "label": "fund/portfolio/stock-history"
+      },
+      {
+        "id": "fund/portfolio/stock-report-dates",
+        "label": "fund/portfolio/stock-report-dates"
+      },
+      {
+        "id": "fund/profile/detail",
+        "label": "fund/profile/detail"
+      },
+      {
+        "id": "fund/quota/list",
+        "label": "fund/quota/list"
+      },
+      {
+        "id": "fund/quota/summary",
+        "label": "fund/quota/summary"
+      }
+    ],
+    "futures": [
+      {
+        "id": "futures/basis/historical",
+        "label": "futures/basis/historical"
+      },
+      {
+        "id": "futures/basis/main-continuous-latest",
+        "label": "futures/basis/main-continuous-latest"
+      },
+      {
+        "id": "futures/calendar/session-timeline",
+        "label": "futures/calendar/session-timeline"
+      },
+      {
+        "id": "futures/calendar/trading-schedule",
+        "label": "futures/calendar/trading-schedule"
+      },
+      {
+        "id": "futures/contracts/commodity-index-list",
+        "label": "futures/contracts/commodity-index-list"
+      },
+      {
+        "id": "futures/contracts/detail",
+        "label": "futures/contracts/detail"
+      },
+      {
+        "id": "futures/contracts/list",
+        "label": "futures/contracts/list"
+      },
+      {
+        "id": "futures/contracts/main-continuous-list",
+        "label": "futures/contracts/main-continuous-list"
+      },
+      {
+        "id": "futures/contracts/main-list",
+        "label": "futures/contracts/main-list"
+      },
+      {
+        "id": "futures/contracts/secondary-main-list",
+        "label": "futures/contracts/secondary-main-list"
+      },
+      {
+        "id": "futures/positions/company-list",
+        "label": "futures/positions/company-list"
+      },
+      {
+        "id": "futures/positions/company-variety-daily",
+        "label": "futures/positions/company-variety-daily"
+      },
+      {
+        "id": "futures/positions/contract-daily",
+        "label": "futures/positions/contract-daily"
+      },
+      {
+        "id": "futures/positions/contract-historical",
+        "label": "futures/positions/contract-historical"
+      },
+      {
+        "id": "futures/positions/variety-daily",
+        "label": "futures/positions/variety-daily"
+      },
+      {
+        "id": "futures/prices/daily",
+        "label": "futures/prices/daily"
+      },
+      {
+        "id": "futures/prices/intraday",
+        "label": "futures/prices/intraday"
+      },
+      {
+        "id": "futures/varieties/list",
+        "label": "futures/varieties/list"
+      },
+      {
+        "id": "futures/variety-plates/list",
+        "label": "futures/variety-plates/list"
+      },
+      {
+        "id": "futures/warehouse-receipts/historical",
+        "label": "futures/warehouse-receipts/historical"
+      }
+    ],
+    "options": [
+      {
+        "id": "options/calendar/session-timeline",
+        "label": "options/calendar/session-timeline"
+      },
+      {
+        "id": "options/contracts/detail",
+        "label": "options/contracts/detail"
+      },
+      {
+        "id": "options/contracts/list",
+        "label": "options/contracts/list"
+      },
+      {
+        "id": "options/prices/daily",
+        "label": "options/prices/daily"
+      },
+      {
+        "id": "options/prices/intraday",
+        "label": "options/prices/intraday"
+      },
+      {
+        "id": "options/varieties/list",
+        "label": "options/varieties/list"
+      }
+    ],
+    "hk_ipo": [
+      {
+        "id": "hk-share/ipo/application-list",
+        "label": "hk-share/ipo/application-list"
+      },
+      {
+        "id": "hk-share/ipo/calendar-list",
+        "label": "hk-share/ipo/calendar-list"
+      },
+      {
+        "id": "hk-share/ipo/issue-detail",
+        "label": "hk-share/ipo/issue-detail"
+      }
+    ]
   }
 }
