@@ -92,7 +92,25 @@ pub struct Config {
     pub min_interval_ms: Option<u64>,
     pub backoff_ms: Option<u64>,
     /// 端点可选参数覆盖，键值原样进 query（如 `period`/`status`/`date`/`tag_id`）。
+    /// 兼容配置页历史写下的空串（`"params": ""`）——按"未设置"处理，不炸整个请求。
+    #[serde(default, deserialize_with = "de_params")]
     pub params: Option<Map<String, Value>>,
+}
+
+/// `params` 容错：对象原样、空串/缺省/null 视为未设置，其他类型显式报错。
+fn de_params<'de, D>(deserializer: D) -> Result<Option<Map<String, Value>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<Value>::deserialize(deserializer)?;
+    match value {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Object(map)) => Ok(Some(map)),
+        Some(Value::String(text)) if text.trim().is_empty() => Ok(None),
+        Some(other) => Err(serde::de::Error::custom(format!(
+            "params 必须是对象，收到 {other}"
+        ))),
+    }
 }
 
 #[derive(Debug, serde::Serialize, PartialEq)]
@@ -142,8 +160,9 @@ pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
 fn resolve_capability(req: &Request) -> Result<&'static Capability, EngineError> {
     let domain = parse_domain(&req.domain)?;
     let capability = match req.capability.as_deref() {
-        Some(id) => capabilities::find(id)
-            .ok_or_else(|| EngineError::CapabilityUnknown(id.to_string()))?,
+        Some(id) => {
+            capabilities::find(id).ok_or_else(|| EngineError::CapabilityUnknown(id.to_string()))?
+        }
         None => capabilities::domain_default(domain)
             .ok_or_else(|| EngineError::DomainUnsupported(req.domain.clone()))?,
     };
@@ -207,8 +226,10 @@ fn validate_symbols(capability: &Capability, symbols: &[String]) -> Result<(), E
 }
 
 fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
-    let (start_ms, end_ms, start_date, end_date) =
-        window(as_of_ms, req.config.lookback_days.unwrap_or(DEFAULT_LOOKBACK_DAYS));
+    let (start_ms, end_ms, start_date, end_date) = window(
+        as_of_ms,
+        req.config.lookback_days.unwrap_or(DEFAULT_LOOKBACK_DAYS),
+    );
     let as_of_date = format_ms(as_of_ms);
     let as_of_date = &as_of_date[..10];
     let symbol = req.symbols.first().cloned().unwrap_or_default();
@@ -493,6 +514,15 @@ fn window(as_of_ms: i64, lookback_days: i64) -> (i64, i64, String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn config_tolerates_empty_params_string() {
+        let cfg: Config = serde_json::from_str(r#"{"params": "", "adjust": "none"}"#)
+            .expect("空串 params 不应导致配置解析失败");
+        assert!(cfg.params.is_none());
+        let cfg: Config =
+            serde_json::from_str(r#"{"params": {"period": "1y"}}"#).expect("对象 params 正常解析");
+        assert_eq!(cfg.params.unwrap()["period"], json!("1y"));
+    }
 
     #[test]
     fn as_of_accepts_date_and_datetime() {
@@ -506,7 +536,10 @@ mod tests {
     fn window_uses_lookback_days() {
         let as_of = parse_as_of("2026-12-11T15:00:00").unwrap();
         let (start_ms, end_ms, start_date, end_date) = window(as_of, 5);
-        assert_eq!((start_date.as_str(), end_date.as_str()), ("2026-12-06", "2026-12-11"));
+        assert_eq!(
+            (start_date.as_str(), end_date.as_str()),
+            ("2026-12-06", "2026-12-11")
+        );
         assert_eq!(end_ms, as_of);
         assert_eq!(start_ms, as_of - 5 * 86_400_000);
     }
@@ -540,7 +573,8 @@ mod tests {
 
     #[test]
     fn client_only_capability_is_rejected() {
-        let err = resolve_capability(&req("daily", Some("@a-share/capital-flow/snapshot"))).unwrap_err();
+        let err =
+            resolve_capability(&req("daily", Some("@a-share/capital-flow/snapshot"))).unwrap_err();
         assert_eq!(err.code(), "fuyao.capability_not_public");
     }
 
@@ -552,7 +586,8 @@ mod tests {
 
     #[test]
     fn capability_domain_mismatch_is_rejected() {
-        let err = resolve_capability(&req("daily", Some("a-share/financials/indicators"))).unwrap_err();
+        let err =
+            resolve_capability(&req("daily", Some("a-share/financials/indicators"))).unwrap_err();
         assert_eq!(err.code(), "fuyao.capability_domain_mismatch");
     }
 
@@ -580,21 +615,35 @@ mod tests {
             {"thscode": "600519.SH", "timestamp": as_of, "item": [{"date_ms": as_of - 1, "close_price": 10.5}]},
             {"thscode": "000001.SZ", "timestamp": as_of, "item": [{"date_ms": as_of - 2, "close_price": 7.0}]},
         ]});
-        let rows = rows_for(cap, &["600519.SH".to_string(), "000001.SZ".to_string()], &data, as_of).unwrap();
+        let rows = rows_for(
+            cap,
+            &["600519.SH".to_string(), "000001.SZ".to_string()],
+            &data,
+            as_of,
+        )
+        .unwrap();
         assert_eq!(rows.len(), 2);
-        assert!(rows.iter().any(|row| row.symbol == "600519.SH" && row.value == 10.5));
-        assert!(rows.iter().any(|row| row.symbol == "000001.SZ" && row.value == 7.0));
+        assert!(rows
+            .iter()
+            .any(|row| row.symbol == "600519.SH" && row.value == 10.5));
+        assert!(rows
+            .iter()
+            .any(|row| row.symbol == "000001.SZ" && row.value == 7.0));
     }
 
     #[test]
     fn cross_sectional_rows_use_as_of() {
         let as_of = parse_as_of("2026-12-11T15:00:00").unwrap();
         let cap = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
-        let data = json!({"item": [{"thscode": "600519.SH", "last_price": 1277.8, "open_times": 2}]});
+        let data =
+            json!({"item": [{"thscode": "600519.SH", "last_price": 1277.8, "open_times": 2}]});
         let rows = rows_for(cap, &[], &data, as_of).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].event_time, "2026-12-11T15:00:00");
-        assert_eq!(rows[0].fields.as_ref().unwrap().get("open_times"), Some(&2.0));
+        assert_eq!(
+            rows[0].fields.as_ref().unwrap().get("open_times"),
+            Some(&2.0)
+        );
     }
 
     #[test]

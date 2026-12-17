@@ -1,6 +1,6 @@
 {
   "id": "bs-fuyao-source",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "api": "1",
   "abi": "compiled",
   "compat": ">=0.200",

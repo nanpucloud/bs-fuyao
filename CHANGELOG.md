@@ -3,6 +3,12 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.3.2] - 2026-12-17
+
+### 修复
+
+- `params` 容错：配置页写下的空串（`"params": ""`）按未设置处理，不再整单请求失败。
+
 ## [0.3.1] - 2026-12-17
 
 ### 修复
