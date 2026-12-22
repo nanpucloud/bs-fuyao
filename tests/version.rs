@@ -63,13 +63,18 @@ fn manifest_matches_binary_constants() {
 
 #[test]
 fn plugin_id_follows_boshu_rule() {
-    assert!(is_valid_plugin_id(PLUGIN_ID), "id 不匹配铂书规则：{PLUGIN_ID}");
+    assert!(
+        is_valid_plugin_id(PLUGIN_ID),
+        "id 不匹配铂书规则：{PLUGIN_ID}"
+    );
 }
 
 #[test]
 fn config_schema_file_exists() {
     let data = manifest();
-    let schema = data["config_schema"].as_str().expect("config_schema 必须是字符串");
+    let schema = data["config_schema"]
+        .as_str()
+        .expect("config_schema 必须是字符串");
     let path = root().join(schema);
     assert!(path.is_file(), "config_schema 不存在：{}", path.display());
 }
@@ -105,11 +110,28 @@ fn capability_doc_matches_registry() {
     );
     for cap in all() {
         assert!(doc.contains(&cap.id), "能力映射缺能力：{}", cap.id);
-        assert!(doc.contains(&cap.endpoint), "能力映射缺端点：{}", cap.endpoint);
+        assert!(
+            doc.contains(&cap.endpoint),
+            "能力映射缺端点：{}",
+            cap.endpoint
+        );
         assert!(
             doc.contains(cap.domain.label()),
             "能力映射缺域：{}",
             cap.domain.label()
         );
     }
+}
+
+#[test]
+fn manifest_declares_full_metadata_signature() {
+    let manifest: Value =
+        serde_json::from_str(include_str!("../manifest.example.json")).expect("manifest JSON");
+    let sig = manifest["manifest_signature"]
+        .as_str()
+        .expect("manifest_signature 必须声明");
+    assert!(
+        sig.starts_with("<待确认") || sig.len() == 128,
+        "manifest_signature 占位或 128 位 hex"
+    );
 }

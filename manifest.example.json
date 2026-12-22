@@ -37,6 +37,7 @@
     ],
     "public_key": "<待确认：官方签名公钥 hex>",
     "signature": "<待确认：对二进制字节的 Ed25519 签名 hex>",
+    "manifest_signature": "<待确认：manifest 元数据全量签名 hex>",
     "links": {
         "docs": "https://fuyao.aicubes.cn/docs/",
         "api_key": "https://fuyao.aicubes.cn/admin/"
