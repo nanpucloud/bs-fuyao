@@ -539,5 +539,37 @@
                 "label": "hk-share/ipo/issue-detail"
             }
         ]
+    },
+    "client": {
+        "entry": "client.js",
+        "assets": [
+            {
+                "path": "client.js",
+                "type": "js",
+                "integrity": "sha256-uUdNASisUf2jg1+C0U7iCeWeW3xJqG3ZwG2fWPuh1M0="
+            },
+            {
+                "path": "client.css",
+                "type": "css",
+                "integrity": "sha256-HRPJDaeFZLBBJ2ByzzE9ux3kxA3OUcaLnz2Y3hj5SNM="
+            }
+        ],
+        "slots": [],
+        "actions": [],
+        "pages": [
+            {
+                "id": "settings",
+                "title": "扶摇数据源设置",
+                "group": "数据",
+                "order": 34,
+                "surface": "settings"
+            }
+        ],
+        "commands": [],
+        "routes": [],
+        "state": {
+            "max_bytes": 4096
+        },
+        "signature": "<待确认：client 资源签名 hex>"
     }
 }

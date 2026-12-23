@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""对发布归档签名：签入口字节 + manifest 全量元数据 → 写回 manifest → 重打包 → 更新 SHA256SUMS。
+"""对发布归档签名：签入口字节 + client 资源/页面声明 + manifest 全量元数据 → 重打包 → 更新 SHA256SUMS。
 
 签名材料口径与铂书内核一致：入口签名覆盖 entry 字节；manifest_signature 覆盖除
 signature/manifest_signature 外的全部 manifest 字段（key 排序、无空格 JSON）。
@@ -14,6 +14,7 @@ signature/manifest_signature 外的全部 manifest 字段（key 排序、无空�
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -59,13 +60,83 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _canonical(payload: dict) -> bytes:
+    return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+
 def manifest_signature_payload(manifest: dict) -> bytes:
     payload = {
         key: value
         for key, value in manifest.items()
         if key not in ("signature", "manifest_signature")
     }
-    return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    return _canonical(payload)
+
+
+def _page_payload(page: dict) -> dict:
+    payload = {
+        "id": page["id"],
+        "title": str(page.get("title", "")).strip(),
+        "group": str(page.get("group", "")),
+        "order": int(page.get("order", 0)),
+    }
+    if page.get("surface") is not None:
+        payload["surface"] = str(page["surface"])
+    return payload
+
+
+def client_signature_payload(manifest: dict) -> bytes:
+    client = manifest["client"]
+    commands = sorted(
+        (
+            {"id": cmd["id"], "title": str(cmd.get("title", "")).strip()}
+            for cmd in client.get("commands", [])
+        ),
+        key=lambda cmd: cmd["id"],
+    )
+    routes = sorted(
+        (
+            {
+                "id": str(route.get("id") or route["path"]),
+                "method": str(route["method"]).upper(),
+                "path": route["path"],
+                "action": route["action"],
+            }
+            for route in client.get("routes", [])
+        ),
+        key=lambda route: (route["method"], route["path"]),
+    )
+    assets = [
+        {"path": item["path"], "type": item["type"], "sha256": item["integrity"][7:]}
+        for item in client["assets"]
+    ]
+    payload = {
+        "id": str(manifest.get("id") or ""),
+        "entry": client["entry"],
+        "assets": assets,
+        "slots": sorted(client.get("slots", [])),
+        "actions": sorted(client.get("actions", [])),
+        "pages": sorted(
+            (_page_payload(page) for page in client.get("pages", [])),
+            key=lambda page: page["id"],
+        ),
+        "commands": commands,
+        "routes": routes,
+        "state": {"max_bytes": int((client.get("state") or {}).get("max_bytes", 65536))},
+    }
+    return _canonical(payload)
+
+
+def _refresh_client_integrity(manifest: dict, files: dict[str, bytes]) -> None:
+    client = manifest.get("client")
+    if not isinstance(client, dict):
+        return
+    for asset in client.get("assets", []):
+        path = asset.get("path")
+        if path not in files:
+            raise SystemExit(f"client 资源不在归档内：{path!r}")
+        digest = base64.b64encode(hashlib.sha256(files[path]).digest()).decode("ascii")
+        asset["integrity"] = f"sha256-{digest}"
 
 
 def sign_archive(source: Path, target: Path, key: Ed25519PrivateKey) -> tuple[str, str, str]:
@@ -78,10 +149,13 @@ def sign_archive(source: Path, target: Path, key: Ed25519PrivateKey) -> tuple[st
         binary = bundle.read(entry)
         payload = {info.filename: bundle.read(info.filename) for info in infos}
 
+    _refresh_client_integrity(manifest, payload)
     public = public_hex(key)
     signature = key.sign(binary).hex()
     manifest["public_key"] = public
     manifest["signature"] = signature
+    if isinstance(manifest.get("client"), dict):
+        manifest["client"]["signature"] = key.sign(client_signature_payload(manifest)).hex()
     meta_signature = key.sign(manifest_signature_payload(manifest)).hex()
     manifest["manifest_signature"] = meta_signature
     payload[MANIFEST] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")

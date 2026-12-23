@@ -1,0 +1,27 @@
+.bs-data-page { display: flex; flex-direction: column; gap: 10px; font-size: 12px; line-height: 1.6; }
+.bs-data-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bs-data-head h3 { margin: 0; font-size: 15px; }
+.bs-data-summary { margin: 0; color: rgba(15, 23, 42, 0.82); }
+.bs-data-hint { color: rgba(15, 23, 42, 0.62); margin: 2px 0; }
+.bs-data-error { color: #b91c1c; }
+.bs-data-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid transparent; }
+.bs-data-badge.is-ok { color: #166534; background: #dcfce7; border-color: #bbf7d0; }
+.bs-data-badge.is-warn { color: #92400e; background: #fef3c7; border-color: #fde68a; }
+.bs-data-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.bs-data-link { color: #2563eb; text-decoration: none; }
+.bs-data-button { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 8px; border: 1px solid #2563eb; color: #2563eb; background: transparent; cursor: pointer; }
+.bs-data-primary { background: #2563eb; color: #fff; }
+.bs-data-card { border: 1px solid rgba(15, 23, 42, 0.12); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.bs-data-card h4 { margin: 0; font-size: 13px; }
+.bs-data-secret { border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.bs-data-secret-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bs-data-label { font-weight: 600; color: rgba(15, 23, 42, 0.86); }
+.bs-data-input { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; border: 1px solid rgba(15, 23, 42, 0.2); border-radius: 8px; background: #fff; }
+.bs-data-check { width: 16px; height: 16px; }
+.bs-data-group { border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 8px; padding: 6px 10px; }
+.bs-data-group > summary { cursor: pointer; font-weight: 600; }
+.bs-data-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding-top: 8px; }
+.bs-data-field { display: flex; flex-direction: column; gap: 4px; }
+.bs-data-capabilities { border: 1px dashed rgba(15, 23, 42, 0.16); border-radius: 8px; padding: 6px 10px; }
+.bs-data-capabilities > summary { cursor: pointer; font-weight: 600; }
+.bs-data-capabilities ul { margin: 6px 0 2px 18px; padding: 0; }

@@ -43,6 +43,10 @@ rm -rf "$STAGE" "dist/${NAME}.zip" dist/SHA256SUMS
 mkdir -p "${STAGE}/bin"
 cp manifest.example.json "${STAGE}/manifest.json"
 cp config.schema.json "${STAGE}/config.schema.json"
+cp client.js "${STAGE}/client.js"
+cp client.css "${STAGE}/client.css"
+cp client.js "${STAGE}/client.js"
+cp client.css "${STAGE}/client.css"
 cp target/release/bs-fuyao-engine "${STAGE}/bin/bs-fuyao-engine"
 (cd "$STAGE" && zip -qr "../${NAME}.zip" .)
 (cd dist && sha256sum "${NAME}.zip" > SHA256SUMS)

@@ -5,6 +5,8 @@
 
 ## [0.4.0] - 2026-12-17
 
+- 新增插件专属设置页（`client.pages[].surface = "settings"`）：在插件详情「配置与密钥」与全局设置页「插件设置」中管理密钥与查询配置，使用 `BoshuUi.pluginSettings` 只写密钥/读配置；客户端资源纳入签名。
+
 ### 变更（破坏性）
 
 - 事件时点统一折 UTC：`as_of` 按 UTC 解析，`event_time` 输出 UTC；上游北京墙钟的时分秒减 8 小时，纯日期保持 `T00:00:00`。`window` 仍按 Asia/Shanghai 取交易日。
