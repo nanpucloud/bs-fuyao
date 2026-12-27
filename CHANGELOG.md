@@ -3,6 +3,15 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.5.0] - 2026-12-27
+
+### 新增
+
+- 引擎行模型加文本字段（`Row.text_fields`，能力清单 `rows.text_fields` 声明原样取哪些字符串），
+  与内核单源数据行的 `text_fields` 约定一致；7×24 快讯（`news/flash/list`）声明
+  `title`/`summary`/`encoded_url`，并改用它上游真实存在的发布时间字段 `create_time_ms`
+  （此前声明的 `publish_time_ms` 上游没有，事件时点一直退化成取数时刻）。
+
 ## [0.4.0] - 2026-12-17
 
 - 新增插件专属设置页（`client.pages[].surface = "settings"`）：在插件详情「配置与密钥」与全局设置页「插件设置」中管理密钥与查询配置，使用 `BoshuUi.pluginSettings` 只写密钥/读配置；客户端资源纳入签名。

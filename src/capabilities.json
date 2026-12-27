@@ -2915,9 +2915,10 @@
    "kind": "list",
    "list_key": "items",
    "symbol": "seq",
-   "time": "publish_time_ms",
+   "time": "create_time_ms",
    "value": "presence",
-   "fields": []
+   "fields": [],
+   "text_fields": ["title", "summary", "encoded_url"]
   }
  },
  {

@@ -6,7 +6,10 @@ use bs_fuyao_engine::{ABI, API_VERSION, COMPAT, PLUGIN_ID, VERSION};
 
 #[tokio::main]
 async fn main() {
-    if std::env::args().skip(1).any(|arg| arg == "--version" || arg == "-V") {
+    if std::env::args()
+        .skip(1)
+        .any(|arg| arg == "--version" || arg == "-V")
+    {
         println!("{PLUGIN_ID} {VERSION} (abi={ABI} api={API_VERSION} compat={COMPAT})");
         return;
     }

@@ -120,6 +120,9 @@ pub struct Row {
     pub event_time: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fields: Option<BTreeMap<String, f64>>,
+    /// 文本字段（B651 起）：标题/摘要/链接等，按能力清单 `rows.text_fields` 原样取字符串。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_fields: Option<BTreeMap<String, String>>,
 }
 
 /// 解析并执行一次 `read`；成功返回行，失败返回稳定码错误。
@@ -392,11 +395,23 @@ fn rows_for(
                 fields.insert(name.clone(), value);
             }
         }
+        let mut texts = BTreeMap::new();
+        for name in &spec.text_fields {
+            if name == &spec.value || name == &spec.time || name == &spec.symbol {
+                continue;
+            }
+            if let Some(text) = record.get(name).and_then(Value::as_str) {
+                if !text.is_empty() {
+                    texts.insert(name.clone(), text.to_string());
+                }
+            }
+        }
         rows.push(Row {
             symbol,
             value,
             event_time,
             fields: (!fields.is_empty()).then_some(fields),
+            text_fields: (!texts.is_empty()).then_some(texts),
         });
     }
     Ok(rows)
@@ -612,6 +627,36 @@ mod tests {
         let fields = rows[0].fields.as_ref().unwrap();
         assert_eq!(fields.get("open_price"), Some(&10.0));
         assert_eq!(fields.get("volume"), Some(&100.0));
+    }
+
+    /// 7×24 快讯行（B651）：文本字段原样带出，时间用上游真实字段 create_time_ms（毫秒折 UTC）。
+    #[test]
+    fn list_rows_carry_text_fields_and_real_time() {
+        let as_of = parse_as_of("2026-12-27T12:00:00").unwrap();
+        let cap = capabilities::find("news/flash/list").unwrap();
+        let data = json!({"items": [{
+            "id": "5973107",
+            "seq": "683307493",
+            "title": "地平线机器人：与比亚迪订立战略合作框架协议",
+            "summary": "地平线机器人在港交所公告",
+            "encoded_url": "https://news.10jqka.com.cn/20261227/485f6709006697",
+            "create_time_ms": 1_798_371_670_000_i64,
+            "update_time_ms": 1_798_371_676_000_i64,
+        }]});
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "683307493");
+        assert_eq!(rows[0].event_time, "2026-12-27T11:41:10");
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(
+            texts.get("title").unwrap(),
+            "地平线机器人：与比亚迪订立战略合作框架协议"
+        );
+        assert_eq!(texts.get("summary").unwrap(), "地平线机器人在港交所公告");
+        assert!(texts
+            .get("encoded_url")
+            .unwrap()
+            .starts_with("https://news.10jqka.com.cn/"));
     }
 
     #[test]

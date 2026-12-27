@@ -91,6 +91,9 @@ pub struct Rows {
     pub value: String,
     #[serde(default)]
     pub fields: Vec<String>,
+    /// 文本字段名（B651 起）：原样取上游字符串进行的 `text_fields`（标题/摘要/链接等）。
+    #[serde(default)]
+    pub text_fields: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -160,7 +163,11 @@ mod tests {
         let mut endpoints = HashSet::new();
         for cap in all() {
             assert!(ids.insert(cap.id.as_str()), "能力 id 重复：{}", cap.id);
-            assert!(endpoints.insert(cap.endpoint.as_str()), "端点重复：{}", cap.endpoint);
+            assert!(
+                endpoints.insert(cap.endpoint.as_str()),
+                "端点重复：{}",
+                cap.endpoint
+            );
         }
     }
 
@@ -179,8 +186,16 @@ mod tests {
     #[test]
     fn client_only_capabilities_are_not_public() {
         for cap in all().iter().filter(|cap| !cap.is_public()) {
-            assert!(cap.id.starts_with('@'), "客户端专属 id 应以 @ 开头：{}", cap.id);
-            assert!(cap.endpoint.starts_with("/api/"), "端点应以 /api/ 开头：{}", cap.endpoint);
+            assert!(
+                cap.id.starts_with('@'),
+                "客户端专属 id 应以 @ 开头：{}",
+                cap.id
+            );
+            assert!(
+                cap.endpoint.starts_with("/api/"),
+                "端点应以 /api/ 开头：{}",
+                cap.endpoint
+            );
         }
         let count = all().iter().filter(|cap| !cap.is_public()).count();
         assert_eq!(count, 13, "客户端专属能力数量变化时同步文档与 README");
@@ -248,8 +263,8 @@ mod tests {
             CapabilityDomain::HkIpo,
         ] {
             assert!(domain.is_kernel_domain());
-            let default = domain_default(domain)
-                .unwrap_or_else(|| panic!("{} 域缺默认能力", domain.label()));
+            let default =
+                domain_default(domain).unwrap_or_else(|| panic!("{} 域缺默认能力", domain.label()));
             assert_eq!(default.domain, domain, "默认能力不属于该域：{}", default.id);
             assert!(matches!(
                 default.status,
@@ -262,7 +277,11 @@ mod tests {
             CapabilityDomain::Tick,
         ] {
             assert!(domain.is_kernel_domain());
-            assert!(domain_default(domain).is_none(), "{} 不应有默认能力", domain.label());
+            assert!(
+                domain_default(domain).is_none(),
+                "{} 不应有默认能力",
+                domain.label()
+            );
         }
         for domain in [CapabilityDomain::Meta, CapabilityDomain::Dump] {
             assert!(!domain.is_kernel_domain());
