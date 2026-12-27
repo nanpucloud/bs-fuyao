@@ -281,8 +281,12 @@ async fn batch_capability_uses_group_symbols() {
     assert_eq!(code, 0, "{value}");
     let rows = value["rows"].as_array().expect("rows");
     assert_eq!(rows.len(), 2);
-    assert!(rows.iter().any(|row| row["symbol"] == "600519.SH" && row["value"] == 10.5));
-    assert!(rows.iter().any(|row| row["symbol"] == "000001.SZ" && row["value"] == 7.0));
+    assert!(rows
+        .iter()
+        .any(|row| row["symbol"] == "600519.SH" && row["value"] == 10.5));
+    assert!(rows
+        .iter()
+        .any(|row| row["symbol"] == "000001.SZ" && row["value"] == 7.0));
 }
 
 #[tokio::test]

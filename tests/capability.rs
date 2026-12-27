@@ -38,7 +38,10 @@ async fn pending_capability_is_rejected_before_http() {
     });
     let (value, exit) = handle(&payload.to_string()).await;
     assert_eq!(exit, 1, "{value}");
-    assert_eq!(value["error"]["code"], "fuyao.capability_pending", "{value}");
+    assert_eq!(
+        value["error"]["code"], "fuyao.capability_pending",
+        "{value}"
+    );
 }
 
 #[tokio::test]
@@ -52,7 +55,11 @@ async fn client_only_capability_is_rejected_before_http() {
 
 #[tokio::test]
 async fn unknown_capability_is_rejected() {
-    expect_error(Some("a-share/not-a-real-endpoint"), "fuyao.capability_unknown").await;
+    expect_error(
+        Some("a-share/not-a-real-endpoint"),
+        "fuyao.capability_unknown",
+    )
+    .await;
 }
 
 #[tokio::test]
