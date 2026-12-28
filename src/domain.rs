@@ -603,7 +603,7 @@ mod tests {
         request.params = Some(Map::from_iter([("date".to_string(), json!("2026-12-09"))]));
         let cap = resolve_capability(&request).unwrap();
         let as_of_ms = parse_as_of(&request.as_of).unwrap();
-        let params = params_for(&cap, &request, as_of_ms);
+        let params = params_for(cap, &request, as_of_ms);
         assert_eq!(params["date"], json!("2026-12-09"));
     }
 
