@@ -848,6 +848,10 @@
     "previous_amount",
     "bid_volume",
     "previous_volume"
+   ],
+   "text_fields": [
+    "warn_type",
+    "warn_name"
    ]
   }
  },
