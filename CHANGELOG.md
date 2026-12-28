@@ -3,6 +3,13 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.5.1] - 2026-12-28
+
+### 修复
+
+- 请求顶层 `params` 透传：此前 `Request` 没有 `params` 字段，调用方传的 `params` 被丢弃，只能靠配置里的 `config.params`；现新增顶层 `params` 并优先于 `config.params` 进 query（如 `hot-stock-list-history` 的 `date=yyyy-MM-dd`、`hot-stock-rank-trend` 的 `start_date/end_date`）。
+- 补 `request_params_override_config_params` 单测。
+
 ## [0.5.0] - 2026-12-27
 
 ### 新增

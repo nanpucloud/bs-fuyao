@@ -81,6 +81,9 @@ pub struct Request {
     pub symbols: Vec<String>,
     #[serde(default)]
     pub config: Config,
+    /// 请求级参数覆盖（顶层 `params` 对象，优先级高于 config.params）。
+    #[serde(default)]
+    pub params: Option<Map<String, Value>>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -263,6 +266,11 @@ fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
         }
     }
     if let Some(extra) = &req.config.params {
+        for (key, value) in extra {
+            params.insert(key.clone(), value.clone());
+        }
+    }
+    if let Some(extra) = &req.params {
         for (key, value) in extra {
             params.insert(key.clone(), value.clone());
         }
@@ -574,7 +582,22 @@ mod tests {
             as_of: "2026-12-11".to_string(),
             symbols: vec!["600519.SH".to_string()],
             config: Config::default(),
+            params: None,
         }
+    }
+
+    #[test]
+    fn request_params_override_config_params() {
+        let mut request = req(
+            "special_data",
+            Some("a-share/special-data/hot-stock-list-history"),
+        );
+        request.config.params = Some(Map::from_iter([("date".to_string(), json!("2026-12-10"))]));
+        request.params = Some(Map::from_iter([("date".to_string(), json!("2026-12-09"))]));
+        let cap = resolve_capability(&request).unwrap();
+        let as_of_ms = parse_as_of(&request.as_of).unwrap();
+        let params = params_for(&cap, &request, as_of_ms);
+        assert_eq!(params["date"], json!("2026-12-09"));
     }
 
     #[test]
