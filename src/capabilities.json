@@ -776,7 +776,8 @@
    "symbol": "thscode",
    "time": "as_of",
    "value": "presence",
-   "fields": []
+   "fields": [],
+   "text_fields": ["stock_name", "tag_name", "analysis_content", "keyword_list"]
   }
  },
  {
@@ -796,7 +797,8 @@
    "symbol": "thscode",
    "time": "as_of",
    "value": "presence",
-   "fields": []
+   "fields": [],
+   "text_fields": ["stock_name", "tag_name", "analysis_content", "keyword_list"]
   }
  },
  {
@@ -1199,7 +1201,8 @@
     "continue_day_cnt",
     "seal_money",
     "max_seal_money"
-   ]
+   ],
+   "text_fields": ["limit_up_reason"]
   }
  },
  {

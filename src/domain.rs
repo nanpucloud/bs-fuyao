@@ -408,10 +408,17 @@ fn rows_for(
             if name == &spec.value || name == &spec.time || name == &spec.symbol {
                 continue;
             }
-            if let Some(text) = record.get(name).and_then(Value::as_str) {
-                if !text.is_empty() {
-                    texts.insert(name.clone(), text.to_string());
+            match record.get(name) {
+                Some(Value::String(text)) if !text.is_empty() => {
+                    texts.insert(name.clone(), text.clone());
                 }
+                Some(value @ (Value::Array(_) | Value::Object(_))) => {
+                    texts.insert(
+                        name.clone(),
+                        serde_json::to_string(value).unwrap_or_default(),
+                    );
+                }
+                _ => {}
             }
         }
         rows.push(Row {
@@ -680,6 +687,49 @@ mod tests {
             .get("encoded_url")
             .unwrap()
             .starts_with("https://news.10jqka.com.cn/"));
+    }
+
+    /// 涨停池必须带出涨停原因原文（历史上游 date_ms 可取；旧铂书已实测）。
+    #[test]
+    fn limit_up_pool_rows_carry_reason_text() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
+        let data = json!({"item": [{
+            "thscode": "002058.SZ",
+            "last_price": 12.3,
+            "open_times": 1,
+            "continue_day_cnt": 4,
+            "limit_up_reason": "固态电池+铝塑膜+电池客户",
+        }]});
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "002058.SZ");
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(
+            texts.get("limit_up_reason").unwrap(),
+            "固态电池+铝塑膜+电池客户"
+        );
+    }
+
+    /// 个股异动原因：正文/标签/关键词都要带出；数组字段转 JSON 文本。
+    #[test]
+    fn anomaly_rows_carry_analysis_and_keywords() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/special-data/anomaly-analysis-stock").unwrap();
+        let data = json!({"item": [{
+            "thscode": "600519.SH",
+            "stock_name": "贵州茅台",
+            "tag_name": "大涨",
+            "analysis_content": "公司股价出现异动，相关解读内容以服务端快照为准。",
+            "keyword_list": ["白酒", "消费"],
+        }]});
+        let rows = rows_for(cap, &["600519.SH".to_string()], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "600519.SH");
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(texts.get("tag_name").unwrap(), "大涨");
+        assert!(texts.get("analysis_content").unwrap().contains("异动"));
+        assert_eq!(texts.get("keyword_list").unwrap(), r#"["白酒","消费"]"#);
     }
 
     #[test]

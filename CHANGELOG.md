@@ -3,6 +3,14 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.5.2] - 2026-12-28
+
+### 修复
+
+- 行映射补 `text_fields`：`a-share/special-data/limit-up-pool` 带出 `limit_up_reason`（此前字段在上游有、被 `rows.text_fields` 空表丢弃）；`a-share/special-data/anomaly-analysis-list` 与 `anomaly-analysis-stock` 带出 `stock_name`/`tag_name`/`analysis_content`/`keyword_list`。
+- `rows_for` 文本字段支持数组/对象（转 JSON 字符串），`keyword_list` 等数组字段不再被丢弃。
+- 回归：`limit_up_pool_rows_carry_reason_text`、`anomaly_rows_carry_analysis_and_keywords`。
+
 ## [0.5.1] - 2026-12-28
 
 ### 修复
