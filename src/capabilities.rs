@@ -94,6 +94,25 @@ pub struct Rows {
     /// 文本字段名（B651 起）：原样取上游字符串进行的 `text_fields`（标题/摘要/链接等）。
     #[serde(default)]
     pub text_fields: Vec<String>,
+    /// 第二组行：同一响应里另一组数组记录，按各自的 `list_key` 展开成额外行。
+    #[serde(default)]
+    pub extra_groups: Vec<RowGroup>,
+}
+
+/// 额外分组的行映射：与主 `Rows` 同构，但没有 `kind`（固定按 `list_key` 取数组）。
+#[derive(Debug, Clone, Deserialize)]
+pub struct RowGroup {
+    pub list_key: String,
+    /// 标的字段名；`request` 表示取请求里的标的。
+    pub symbol: String,
+    /// 时间字段名；`as_of` 表示用请求的知识时点。
+    pub time: String,
+    /// 主数值字段名；`presence` 表示只表示“存在”，固定 1.0。
+    pub value: String,
+    #[serde(default)]
+    pub fields: Vec<String>,
+    #[serde(default)]
+    pub text_fields: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -253,6 +272,12 @@ mod tests {
                 assert!(!rows.symbol.is_empty(), "{} 缺标的映射", cap.id);
                 assert!(!rows.time.is_empty(), "{} 缺时间映射", cap.id);
                 assert!(!rows.value.is_empty(), "{} 缺主值映射", cap.id);
+                for group in &rows.extra_groups {
+                    assert!(!group.list_key.is_empty(), "{} 第二组缺 list_key", cap.id);
+                    assert!(!group.symbol.is_empty(), "{} 第二组缺标的映射", cap.id);
+                    assert!(!group.time.is_empty(), "{} 第二组缺时间映射", cap.id);
+                    assert!(!group.value.is_empty(), "{} 第二组缺主值映射", cap.id);
+                }
             }
         }
     }

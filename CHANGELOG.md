@@ -3,6 +3,16 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.5.7] - 2026-12-28
+
+### 修复
+
+- 支持同一响应拆出第二组行（`rows.extra_groups`，与主 `rows` 同构，按各自的 `list_key` 展开）：
+  - `a-share/special-data/dragon-tiger-list`：`hot_money_items` 拆为游资榜行（`symbol=name`、`value=buying`、`text_fields=rows`）。
+  - `futures/positions/contract-historical`：`average_item` 拆为均价行（`symbol=request`、`time=date`、`value=company_long_avg`、`fields=company_short_avg`）。
+- 行映射抽出公共 `map_records`，主组与第二组共用字段/文本抽取逻辑。
+- 回归：`dragon_tiger_list_hot_money_items_become_second_group`、`contract_historical_average_item_becomes_second_group`、`dragon_tiger_list_emits_hot_money_second_group`、能力表校验第二组字段非空。
+
 ## [0.5.6] - 2026-12-28
 
 ### 修复

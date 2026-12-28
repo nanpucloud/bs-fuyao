@@ -377,6 +377,58 @@ fn rows_for(
         _ => return Err(EngineError::CapabilityMapping(capability.id.clone())),
     }
 
+    let lenient = matches!(spec.kind.as_str(), "list" | "single" | "root" | "nested");
+    let mut rows = map_records(
+        records,
+        &request_symbol,
+        &RowSpec {
+            symbol: &spec.symbol,
+            time: &spec.time,
+            value: &spec.value,
+            fields: &spec.fields,
+            text_fields: &spec.text_fields,
+        },
+        lenient,
+        as_of_ms,
+    );
+    for group in &spec.extra_groups {
+        let group_records = array(data, &group.list_key)
+            .into_iter()
+            .map(|record| (record, None))
+            .collect();
+        rows.extend(map_records(
+            group_records,
+            &request_symbol,
+            &RowSpec {
+                symbol: &group.symbol,
+                time: &group.time,
+                value: &group.value,
+                fields: &group.fields,
+                text_fields: &group.text_fields,
+            },
+            true,
+            as_of_ms,
+        ));
+    }
+    Ok(rows)
+}
+
+/// 行映射规格：主 `Rows` 与第二组 `RowGroup` 共用同一套字段抽取。
+struct RowSpec<'a> {
+    symbol: &'a str,
+    time: &'a str,
+    value: &'a str,
+    fields: &'a [String],
+    text_fields: &'a [String],
+}
+
+fn map_records(
+    records: Vec<(&Value, Option<String>)>,
+    request_symbol: &str,
+    spec: &RowSpec,
+    lenient_time: bool,
+    as_of_ms: i64,
+) -> Vec<Row> {
     let mut rows = Vec::new();
     for (record, group_symbol) in records {
         if !record.is_object() {
@@ -384,23 +436,21 @@ fn rows_for(
         }
         let symbol = group_symbol.unwrap_or_else(|| {
             if spec.symbol == "request" {
-                request_symbol.clone()
+                request_symbol.to_string()
             } else {
                 record
-                    .get(&spec.symbol)
+                    .get(spec.symbol)
                     .and_then(symbol_text)
                     .filter(|value| !value.is_empty())
-                    .unwrap_or_else(|| request_symbol.clone())
+                    .unwrap_or_else(|| request_symbol.to_string())
             }
         });
         let event_time = if spec.time == "as_of" {
             format_ms(as_of_ms)
         } else {
-            match record.get(&spec.time).and_then(normalize_time) {
+            match record.get(spec.time).and_then(normalize_time) {
                 Some(time) => time,
-                None if matches!(spec.kind.as_str(), "list" | "single" | "root" | "nested") => {
-                    format_ms(as_of_ms)
-                }
+                None if lenient_time => format_ms(as_of_ms),
                 None => continue,
             }
         };
@@ -414,14 +464,17 @@ fn rows_for(
         let value = if spec.value == "presence" {
             1.0
         } else {
-            match record.get(&spec.value).and_then(as_f64) {
+            match record.get(spec.value).and_then(as_f64) {
                 Some(value) => value,
                 None => continue,
             }
         };
         let mut fields = BTreeMap::new();
-        for name in &spec.fields {
-            if name == &spec.value || name == &spec.time || name == &spec.symbol {
+        for name in spec.fields {
+            if name.as_str() == spec.value
+                || name.as_str() == spec.time
+                || name.as_str() == spec.symbol
+            {
                 continue;
             }
             if let Some(value) = record.get(name).and_then(as_f64) {
@@ -429,8 +482,11 @@ fn rows_for(
             }
         }
         let mut texts = BTreeMap::new();
-        for name in &spec.text_fields {
-            if name == &spec.value || name == &spec.time || name == &spec.symbol {
+        for name in spec.text_fields {
+            if name.as_str() == spec.value
+                || name.as_str() == spec.time
+                || name.as_str() == spec.symbol
+            {
                 continue;
             }
             match record.get(name) {
@@ -454,7 +510,7 @@ fn rows_for(
             text_fields: (!texts.is_empty()).then_some(texts),
         });
     }
-    Ok(rows)
+    rows
 }
 
 /// 连板天梯：`item[]` 按交易日分天，`boards` 是 6 个板位数组的嵌套对象；
@@ -1305,5 +1361,77 @@ mod tests {
             .get("abilities")
             .unwrap()
             .contains("total_assets_growth_ratio"));
+    }
+
+    #[test]
+    fn dragon_tiger_list_hot_money_items_become_second_group() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/special-data/dragon-tiger-list").unwrap();
+        let data = json!({
+            "board_type": "all",
+            "trade_date": "2026-12-25",
+            "stock_items": [{
+                "thscode": "002407.SZ",
+                "ticker": "002407",
+                "name": "多氟多",
+                "change": 0.09994,
+                "net_value": 1786253128.23,
+                "net_rate": 0.119,
+                "hot_rank": 2,
+                "buy_value": 2674755016.05,
+                "sell_value": 888501887.82,
+                "limit_reason": "半导体级氢氟酸涨价",
+                "range_days": 3,
+            }],
+            "hot_money_items": [{
+                "name": "温州帮",
+                "buying": 190617470.76,
+                "rows": [{"thscode": "002045.SZ", "name": "国光电器", "net_value": 135458310.69}],
+            }],
+        });
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 2);
+        let stock = rows.iter().find(|row| row.symbol == "002407.SZ").unwrap();
+        assert_eq!(stock.value, 1786253128.23);
+        let hot = rows.iter().find(|row| row.symbol == "温州帮").unwrap();
+        assert_eq!(hot.value, 190617470.76);
+        assert_eq!(hot.event_time, "2026-12-25T15:00:00");
+        let texts = hot.text_fields.as_ref().unwrap();
+        assert!(texts.get("rows").unwrap().contains("002045.SZ"));
+    }
+
+    #[test]
+    fn contract_historical_average_item_becomes_second_group() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("futures/positions/contract-historical").unwrap();
+        let data = json!({
+            "start_date": "2026-12-01",
+            "end_date": "2026-12-25",
+            "position_item": [{
+                "date": "2026-12-25",
+                "thscode": "IC2703.CFE",
+                "ticker": "IC2703",
+                "company_name": "瑞奇期货",
+                "volume": 100,
+                "net_position": 10,
+                "net_position_change": 5,
+            }],
+            "average_item": [{
+                "date": "2026-12-25",
+                "company_long_avg": 5800.5,
+                "company_short_avg": 5900.25,
+            }],
+        });
+        let rows = rows_for(cap, &["IC2703.CFE".to_string()], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 2);
+        let position = rows.iter().find(|row| row.value == 10.0).unwrap();
+        assert_eq!(position.symbol, "IC2703.CFE");
+        let average = rows.iter().find(|row| row.value == 5800.5).unwrap();
+        assert_eq!(average.symbol, "IC2703.CFE");
+        assert_eq!(average.event_time, "2026-12-25T00:00:00");
+        assert_eq!(
+            average.fields.as_ref().unwrap().get("company_short_avg"),
+            Some(&5900.25)
+        );
     }
 }

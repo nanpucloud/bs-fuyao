@@ -569,3 +569,48 @@ async fn market_dump_download_url_returns_single_row() {
         "https://o.thsi.cn/x.parquet?sig=1"
     );
 }
+
+#[tokio::test]
+async fn dragon_tiger_list_emits_hot_money_second_group() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_DTL", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {
+            "board_type": "all",
+            "trade_date": "2026-12-10",
+            "stock_items": [{"thscode": "002407.SZ", "name": "多氟多", "net_value": 100.0}],
+            "hot_money_items": [{
+                "name": "温州帮",
+                "buying": 50.0,
+                "rows": [{"thscode": "002045.SZ"}],
+            }],
+        },
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_DTL",
+        json!({
+            "domain": "special_data",
+            "capability": "a-share/special-data/dragon-tiger-list",
+            "symbols": [],
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    let rows = value["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 2);
+    assert!(rows
+        .iter()
+        .any(|row| row["symbol"] == "002407.SZ" && row["value"] == 100.0));
+    let hot = rows
+        .iter()
+        .find(|row| row["symbol"] == "温州帮")
+        .expect("游资榜行");
+    assert_eq!(hot["value"], 50.0);
+    assert!(hot["text_fields"]["rows"]
+        .as_str()
+        .unwrap_or_default()
+        .contains("002045.SZ"));
+}

@@ -1164,6 +1164,18 @@
     "ticker",
     "trade_date",
     "concept_list"
+   ],
+   "extra_groups": [
+    {
+     "list_key": "hot_money_items",
+     "symbol": "name",
+     "time": "as_of",
+     "value": "buying",
+     "fields": [],
+     "text_fields": [
+      "rows"
+     ]
+    }
    ]
   }
  },
@@ -3273,6 +3285,18 @@
    "text_fields": [
     "end_date",
     "start_date"
+   ],
+   "extra_groups": [
+    {
+     "list_key": "average_item",
+     "symbol": "request",
+     "time": "date",
+     "value": "company_long_avg",
+     "fields": [
+      "company_short_avg"
+     ],
+     "text_fields": []
+    }
    ]
   }
  },
