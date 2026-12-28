@@ -324,3 +324,93 @@ async fn no_data_code_returns_empty_rows() {
     assert_eq!(code, 0, "{value}");
     assert_eq!(value["rows"].as_array().map(Vec::len), Some(0));
 }
+
+#[tokio::test]
+async fn news_anomaly_query_uses_hyphen_dates_and_maps_content() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_ANOMALY_NEWS", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {"items": [{
+            "analysis_id": "22017513",
+            "domain": "FUTURES",
+            "analysis_content": "AI算力需求预期",
+            "key_word_list": ["AI算力需求预期"],
+            "tag_code": "SHARP_RISE",
+            "tag_name": "大涨",
+            "link_url": "https://flow.10jqka.com.cn/app/anomaly_analysis/",
+            "create_time": 1_796_832_000_000_i64,
+            "last_anomaly_time": 1_796_831_000_000_i64,
+            "first_publish_time": 1_796_832_000_000_i64,
+            "tag_code_update_time": 1_796_832_000_000_i64,
+        }]},
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_ANOMALY_NEWS",
+        json!({
+            "domain": "news",
+            "capability": "news/anomaly/analysis",
+            "symbols": [],
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    let seen = mock.requests.lock().expect("lock")[0].clone();
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert!(seen.contains("begin_date=2026-12-06"), "{seen}");
+    assert!(seen.contains("end_date=2026-12-11"), "{seen}");
+    assert!(!seen.contains("thscode="), "{seen}");
+    assert_eq!(value["rows"][0]["symbol"], "22017513");
+    assert_eq!(value["rows"][0]["event_time"], "2026-12-10T00:00:00");
+    assert_eq!(value["rows"][0]["text_fields"]["tag_name"], "大涨");
+    assert!(value["rows"][0]["text_fields"]["analysis_content"]
+        .as_str()
+        .unwrap_or_default()
+        .contains("AI算力"));
+}
+
+#[tokio::test]
+async fn limit_up_ladder_omits_date_and_expands_boards() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_LADDER", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [
+            {"date": "20261210", "boards": {
+                "two_board": [
+                    {"thscode": "603986.SH", "ticker": "603986", "name": "兆易创新", "board_num": 2, "seal_nextday": null, "sign_level": 1},
+                ],
+                "three_board": [],
+                "four_board": [],
+                "five_board": [],
+                "six_board": [],
+                "seven_over": [],
+            }},
+            {"date": "20261212", "boards": {
+                "two_board": [{"thscode": "300750.SZ", "ticker": "300750", "name": "宁德时代", "board_num": 2, "sign_level": 1}],
+            }},
+        ]},
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_LADDER",
+        json!({
+            "domain": "special_data",
+            "capability": "a-share/special-data/limit-up-ladder",
+            "symbols": [],
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    let seen = mock.requests.lock().expect("lock")[0].clone();
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert!(!seen.contains("date="), "{seen}");
+    let rows = value["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["symbol"], "603986.SH");
+    assert_eq!(rows[0]["value"], 2.0);
+    assert_eq!(rows[0]["event_time"], "2026-12-10T00:00:00");
+    assert_eq!(rows[0]["text_fields"]["name"], "兆易创新");
+    assert_eq!(rows[0]["fields"]["sign_level"], 1.0);
+}

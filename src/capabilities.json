@@ -736,7 +736,7 @@
   "params": [
    {
     "name": "state",
-    "source": "config.state|all"
+    "source": "config.state|current"
    },
    {
     "name": "page",
@@ -744,7 +744,7 @@
    },
    {
     "name": "size",
-    "source": "config.size|100"
+    "source": "config.size|30"
    }
   ],
   "rows": {
@@ -1151,19 +1151,20 @@
   "endpoint": "/api/a-share/special-data/limit-up-ladder",
   "domain": "special_data",
   "status": "implemented",
-  "params": [
-   {
-    "name": "date",
-    "source": "as_of_date"
-   }
-  ],
+  "params": [],
   "rows": {
-   "kind": "item",
+   "kind": "ladder_boards",
    "list_key": "",
    "symbol": "thscode",
-   "time": "as_of",
-   "value": "presence",
-   "fields": []
+   "time": "date",
+   "value": "board_num",
+   "fields": [
+    "sign_level"
+   ],
+   "text_fields": [
+    "ticker",
+    "name"
+   ]
   }
  },
  {
@@ -2851,24 +2852,37 @@
   "params": [
    {
     "name": "begin_date",
-    "source": "window_start_compact"
+    "source": "window_start_date"
    },
    {
     "name": "end_date",
-    "source": "window_end_compact"
+    "source": "window_end_date"
    },
    {
     "name": "thscode",
-    "source": "symbol"
+    "source": "symbol_optional"
    }
   ],
   "rows": {
    "kind": "list",
    "list_key": "items",
-   "symbol": "event_id",
-   "time": "as_of",
+   "symbol": "analysis_id",
+   "time": "create_time",
    "value": "presence",
-   "fields": []
+   "fields": [
+    "last_anomaly_time",
+    "first_publish_time",
+    "tag_code_update_time"
+   ],
+   "text_fields": [
+    "domain",
+    "analysis_content",
+    "key_word_list",
+    "anomaly_type",
+    "tag_code",
+    "tag_name",
+    "link_url"
+   ]
   }
  },
  {
@@ -2951,9 +2965,14 @@
    "kind": "list",
    "list_key": "items",
    "symbol": "seq",
-   "time": "publish_time_ms",
+   "time": "create_time_ms",
    "value": "presence",
-   "fields": []
+   "fields": [],
+   "text_fields": [
+    "title",
+    "summary",
+    "encoded_url"
+   ]
   }
  },
  {
@@ -3020,7 +3039,7 @@
    },
    {
     "name": "offset",
-    "source": "config.offset|0"
+    "source": "config.offset|first"
    },
    {
     "name": "size",
@@ -3048,7 +3067,7 @@
    },
    {
     "name": "limit",
-    "source": "config.limit|20"
+    "source": "config.limit|10"
    },
    {
     "name": "important_only",

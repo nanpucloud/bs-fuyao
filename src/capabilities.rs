@@ -234,7 +234,14 @@ mod tests {
                 assert!(
                     matches!(
                         rows.kind.as_str(),
-                        "item" | "batch" | "list" | "nested" | "deep" | "root" | "single"
+                        "item"
+                            | "batch"
+                            | "list"
+                            | "nested"
+                            | "deep"
+                            | "root"
+                            | "single"
+                            | "ladder_boards"
                     ),
                     "{} 的行类型未知：{}",
                     cap.id,

@@ -3,6 +3,16 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.5.3] - 2026-12-28
+
+### 修复
+
+- 默认参数越界/非法：`a-share/special-data/abnormal-monitor-list` 的 `state` 默认值改为 `current`（原 `all` 被上游拒绝 1002）、`size` 默认改为 30（原 100 超上限）；`news/topic/hot-list` 的 `limit` 默认改为 10（原 20 超上限 1003）；`news/stock/timeline-list` 的 `offset` 默认改为 `first`（原 `0` 不合首屏约定）。
+- `news/anomaly/analysis`：`begin_date/end_date` 改为 `yyyy-MM-dd` 格式来源；`thscode` 改为可选；行映射改为 `symbol=analysis_id`、`time=create_time`，带出 `analysis_content/key_word_list/tag_name/tag_code/link_url` 等文本字段与三个时间数值字段。
+- `a-share/special-data/limit-up-ladder`：去掉文档未定义的 `date` 参数；新增 `ladder_rows` 展开 `item[].boards` 六个板位数组为「每只股票一行」（`symbol=thscode`、`value=board_num`、`text_fields=ticker/name`、`fields=sign_level`），并按 `date` 做 PIT 过滤。
+- `news/flash/refresh`：行时间字段改为 `create_time_ms`（原 `publish_time_ms` 不存在），补 `title/summary/encoded_url` 文本字段。
+- 回归：`fixed_default_params_match_doc_contract`、`news_anomaly_rows_carry_content_id_and_time`、`flash_refresh_rows_carry_text_and_create_time`、`limit_up_ladder_rows_expand_boards`、`news_anomaly_query_uses_hyphen_dates_and_maps_content`、`limit_up_ladder_omits_date_and_expands_boards`。
+
 ## [0.5.2] - 2026-12-28
 
 ### 修复

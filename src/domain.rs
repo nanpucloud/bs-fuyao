@@ -294,6 +294,9 @@ fn rows_for(
     data: &Value,
     as_of_ms: i64,
 ) -> Result<Vec<Row>, EngineError> {
+    if capability.id == "a-share/special-data/limit-up-ladder" {
+        return Ok(ladder_rows(data, as_of_ms));
+    }
     let spec = capability
         .rows
         .as_ref()
@@ -430,6 +433,76 @@ fn rows_for(
         });
     }
     Ok(rows)
+}
+
+/// 连板天梯：`item[]` 按交易日分天，`boards` 是 6 个板位数组的嵌套对象；
+/// 展开成「每只股票一行」，板位名隐含在 board_num 中，保留 ticker/name/sign_level。
+fn ladder_rows(data: &Value, as_of_ms: i64) -> Vec<Row> {
+    const BOARDS: [&str; 6] = [
+        "two_board",
+        "three_board",
+        "four_board",
+        "five_board",
+        "six_board",
+        "seven_over",
+    ];
+    let mut rows = Vec::new();
+    for day in data
+        .get("item")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let Some(event_time) = day.get("date").and_then(normalize_time) else {
+            continue;
+        };
+        let Ok(event_ms) = parse_as_of(&event_time) else {
+            continue;
+        };
+        if event_ms > as_of_ms {
+            continue;
+        }
+        let Some(boards) = day.get("boards").and_then(Value::as_object) else {
+            continue;
+        };
+        for board_key in BOARDS {
+            let Some(stocks) = boards.get(board_key).and_then(Value::as_array) else {
+                continue;
+            };
+            for stock in stocks {
+                let symbol = stock
+                    .get("thscode")
+                    .and_then(symbol_text)
+                    .or_else(|| stock.get("ticker").and_then(symbol_text))
+                    .unwrap_or_default();
+                if symbol.is_empty() {
+                    continue;
+                }
+                let mut fields = BTreeMap::new();
+                if let Some(level) = stock.get("sign_level").and_then(as_f64) {
+                    fields.insert("sign_level".to_string(), level);
+                }
+                let mut texts = BTreeMap::new();
+                for key in ["ticker", "name"] {
+                    if let Some(text) = stock
+                        .get(key)
+                        .and_then(Value::as_str)
+                        .filter(|value| !value.is_empty())
+                    {
+                        texts.insert(key.to_string(), text.to_string());
+                    }
+                }
+                rows.push(Row {
+                    symbol,
+                    value: stock.get("board_num").and_then(as_f64).unwrap_or(0.0),
+                    event_time: event_time.clone(),
+                    fields: (!fields.is_empty()).then_some(fields),
+                    text_fields: (!texts.is_empty()).then_some(texts),
+                });
+            }
+        }
+    }
+    rows
 }
 
 fn array<'a>(data: &'a Value, key: &str) -> Vec<&'a Value> {
@@ -797,5 +870,146 @@ mod tests {
         assert!(validate_symbols(batch, &["600519.SH".into()]).is_ok());
         let none = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
         assert!(validate_symbols(none, &[]).is_ok());
+    }
+
+    #[test]
+    fn fixed_default_params_match_doc_contract() {
+        let as_of_ms = parse_as_of("2026-12-11").unwrap();
+        let mut request = req(
+            "special_data",
+            Some("a-share/special-data/abnormal-monitor-list"),
+        );
+        request.symbols.clear();
+        let cap = resolve_capability(&request).unwrap();
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["state"], json!("current"));
+        assert_eq!(params["size"], json!("30"));
+
+        let mut request = req("news", Some("news/topic/hot-list"));
+        request.symbols.clear();
+        let cap = resolve_capability(&request).unwrap();
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["limit"], json!("10"));
+
+        let request = req("news", Some("news/stock/timeline-list"));
+        let cap = resolve_capability(&request).unwrap();
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["offset"], json!("first"));
+
+        let mut request = req("news", Some("news/anomaly/analysis"));
+        request.symbols.clear();
+        let cap = resolve_capability(&request).unwrap();
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["begin_date"], json!("2026-12-06"));
+        assert_eq!(params["end_date"], json!("2026-12-11"));
+        assert!(!params.as_object().unwrap().contains_key("thscode"));
+        request.symbols = vec!["300033.SZ".to_string()];
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["thscode"], json!("300033.SZ"));
+
+        let mut request = req("special_data", Some("a-share/special-data/limit-up-ladder"));
+        request.symbols.clear();
+        let cap = resolve_capability(&request).unwrap();
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params, json!({}));
+    }
+
+    #[test]
+    fn news_anomaly_rows_carry_content_id_and_time() {
+        let as_of = parse_as_of("2026-12-27T12:00:00").unwrap();
+        let cap = capabilities::find("news/anomaly/analysis").unwrap();
+        let data = json!({"items": [{
+            "analysis_id": "22017513",
+            "domain": "FUTURES",
+            "analysis_content": "AI算力需求预期",
+            "key_word_list": ["AI算力需求预期", "低库存"],
+            "anomaly_type": null,
+            "tag_code": "SHARP_RISE",
+            "tag_name": "大涨",
+            "link_url": "https://flow.10jqka.com.cn/app/anomaly_analysis/",
+            "create_time": 1_798_371_670_000_i64,
+            "last_anomaly_time": 1_798_371_000_000_i64,
+            "first_publish_time": 1_798_372_000_000_i64,
+            "tag_code_update_time": 1_798_371_670_000_i64,
+        }]});
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "22017513");
+        assert_eq!(rows[0].event_time, "2026-12-27T11:41:10");
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(texts.get("tag_name").unwrap(), "大涨");
+        assert!(texts.get("analysis_content").unwrap().contains("AI算力"));
+        assert_eq!(
+            texts.get("key_word_list").unwrap(),
+            r#"["AI算力需求预期","低库存"]"#
+        );
+        assert_eq!(
+            texts.get("link_url").unwrap(),
+            "https://flow.10jqka.com.cn/app/anomaly_analysis/"
+        );
+        let fields = rows[0].fields.as_ref().unwrap();
+        assert_eq!(
+            fields.get("tag_code_update_time"),
+            Some(&1_798_371_670_000.0)
+        );
+    }
+
+    #[test]
+    fn flash_refresh_rows_carry_text_and_create_time() {
+        let as_of = parse_as_of("2026-12-27T12:00:00").unwrap();
+        let cap = capabilities::find("news/flash/refresh").unwrap();
+        let data = json!({"items": [{
+            "seq": "683307494",
+            "title": "刷新快讯",
+            "summary": "摘要",
+            "encoded_url": "https://news.10jqka.com.cn/20261227/abc",
+            "create_time_ms": 1_798_371_670_000_i64,
+        }]});
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "683307494");
+        assert_eq!(rows[0].event_time, "2026-12-27T11:41:10");
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(texts.get("title").unwrap(), "刷新快讯");
+        assert_eq!(texts.get("summary").unwrap(), "摘要");
+        assert!(texts.get("encoded_url").unwrap().starts_with("https://"));
+    }
+
+    #[test]
+    fn limit_up_ladder_rows_expand_boards() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/special-data/limit-up-ladder").unwrap();
+        let data = json!({"item": [
+            {"date": "20261224", "boards": {
+                "two_board": [
+                    {"thscode": "603986.SH", "ticker": "603986", "name": "兆易创新", "board_num": 2, "seal_nextday": null, "sign_level": 1},
+                    {"thscode": "000001.SZ", "ticker": "000001", "name": "平安银行", "board_num": 2, "seal_nextday": true, "sign_level": 2},
+                ],
+                "three_board": [
+                    {"thscode": "600519.SH", "ticker": "600519", "name": "贵州茅台", "board_num": 3, "seal_nextday": false, "sign_level": 3},
+                ],
+                "four_board": [], "five_board": [], "six_board": [], "seven_over": [],
+            }},
+            {"date": "20261226", "boards": {
+                "two_board": [{"thscode": "300750.SZ", "ticker": "300750", "name": "宁德时代", "board_num": 2, "sign_level": 1}],
+            }},
+        ]});
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 3);
+        assert!(rows
+            .iter()
+            .all(|row| row.event_time == "2026-12-24T00:00:00"));
+        let first = rows.iter().find(|row| row.symbol == "603986.SH").unwrap();
+        assert_eq!(first.value, 2.0);
+        assert_eq!(
+            first.text_fields.as_ref().unwrap().get("name").unwrap(),
+            "兆易创新"
+        );
+        assert_eq!(
+            first.text_fields.as_ref().unwrap().get("ticker").unwrap(),
+            "603986"
+        );
+        assert_eq!(first.fields.as_ref().unwrap().get("sign_level"), Some(&1.0));
+        assert!(rows.iter().all(|row| row.symbol != "300750.SZ"));
     }
 }
