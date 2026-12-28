@@ -106,6 +106,9 @@ pub struct Capability {
     pub params: Vec<Param>,
     #[serde(default)]
     pub rows: Option<Rows>,
+    /// 批量标的端点允许的最大标的数；缺省按 10。
+    #[serde(default)]
+    pub max_symbols: Option<usize>,
 }
 
 impl Capability {

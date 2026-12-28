@@ -1,6 +1,6 @@
 {
     "id": "bs-fuyao-source",
-    "version": "0.5.4",
+    "version": "0.5.5",
     "api": "1",
     "abi": "compiled",
     "compat": ">=0.200",
@@ -371,6 +371,10 @@
             {
                 "id": "fund/performance/nav-snapshot",
                 "label": "fund/performance/nav-snapshot"
+            },
+            {
+                "id": "fund/performance/nav-volatility",
+                "label": "fund/performance/nav-volatility"
             },
             {
                 "id": "fund/performance/returns",

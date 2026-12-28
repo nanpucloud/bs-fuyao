@@ -27,7 +27,7 @@ async fn expect_error(capability: Option<&str>, code: &str) {
 }
 
 #[tokio::test]
-async fn pending_capability_is_rejected_before_http() {
+async fn meta_search_reaches_key_check_not_pending() {
     let payload = json!({
         "action": "read",
         "domain": "meta",
@@ -38,10 +38,7 @@ async fn pending_capability_is_rejected_before_http() {
     });
     let (value, exit) = handle(&payload.to_string()).await;
     assert_eq!(exit, 1, "{value}");
-    assert_eq!(
-        value["error"]["code"], "fuyao.capability_pending",
-        "{value}"
-    );
+    assert_eq!(value["error"]["code"], "fuyao.missing_api_key", "{value}");
 }
 
 #[tokio::test]

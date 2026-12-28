@@ -3,6 +3,18 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.5.5] - 2026-12-28
+
+### 修复
+
+- 补齐缺失端点 `fund/performance/nav-volatility`（批量基金净值波动，最多 20 只，主值 `rsi`）。
+- 接入原 6 个待接入端点：`meta/tickers/search`、`meta/tickers/list` 与 3 个 `dump/market-dumps/*/download-url`（主值 `expires_in_seconds`，带出 `presigned_url/presigned_url_expires_at`）；删除上游 404 的 `dump/market-dumps` 目录项。`gen_capabilities.py` 跳过非铂书域的 meta/dump。
+- 批量标的限制按官方口径放开：`a-share/auction/snapshot` 100、`anomaly-analysis-stock` 50、`a-share/valuations/snapshot` 100、`a-share-index/prices/snapshot` 与 `ths-index-list-by-stock` 100、`fund/performance/nav-snapshot` 与 `nav-volatility` 20、`company-variety-daily` 5；`fund/performance/drawdowns`、`returns` 支持单只 `thscode` 或多只 `thscodes`（二选一，避免上游 1004）。
+- 补齐可选参数：财务表 `start/end`、`a-share/prices/snapshot` `limit/offset`、竞价机会 `warn_types/market/exclude_st/thscodes/sort_by/sort_order`、龙虎榜营业部历史 `min_net_buy_amount/sort_field/sort_dir`、`a-share-index/prices/snapshot` `limit/offset`。
+- 默认值对齐官方：`limit-up-pool`/`limit-down-pool`/`limit-break-pool` 的 `size=50` 与 `sort_field`、`hot-stock-list`/`skyrocket-list` `limit=30`、`abnormal-monitor-list` `size=30`、`auction-stock-opportunities` `size=20`、`dragon-tiger-department-history` `size=30`、`fund/holders/detail` `merge_scope=all`、`news/notice/list` `ctime=0`/`classify=all`、`a-share-index/catalog/ths-index-list` `tag=cn_concept`。
+- 全端点补齐文档声明的文本/数值字段（85 个端点补文本字段、51 个端点补数值字段）；布尔字段按 0/1 进入数值字段；`fund/quota/list`、`fund/quota/summary` 主值改为 `presence` 并把字符串额度字段移入文本字段；`futures/contracts/main-list` 日期字符串移入文本字段。
+- 回归：`nav_volatility_rows_map_rsi`、`meta_tickers_search_rows_carry_text_fields`、`market_dump_download_url_rows_carry_presigned_link`、`batch_symbol_limits_follow_doc_per_capability`、`fund_performance_drawdowns_choose_single_or_batch_param`、`bool_fields_map_to_one_and_zero`、`fund_quota_rows_keep_string_values_as_text`、`meta_tickers_search_maps_rows`、`nav_volatility_rows_map_rsi`、`market_dump_download_url_returns_single_row`、`meta_search_reaches_key_check_not_pending`。
+
 ## [0.5.4] - 2026-12-28
 
 ### 修复

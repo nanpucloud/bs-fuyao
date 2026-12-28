@@ -214,6 +214,11 @@ fn parse_domain(raw: &str) -> Result<CapabilityDomain, EngineError> {
 fn validate_symbols(capability: &Capability, symbols: &[String]) -> Result<(), EngineError> {
     let single = capability.params.iter().any(|p| p.source == "symbol");
     let batch = capability.params.iter().any(|p| p.source == "symbols");
+    let optional_batch = capability
+        .params
+        .iter()
+        .any(|p| p.source == "symbols_optional");
+    let max = capability.max_symbols.unwrap_or(10);
     if single && symbols.len() != 1 {
         return Err(EngineError::SymbolCount(
             capability.domain.label(),
@@ -221,10 +226,17 @@ fn validate_symbols(capability: &Capability, symbols: &[String]) -> Result<(), E
             symbols.len(),
         ));
     }
-    if batch && (symbols.is_empty() || symbols.len() > 10) {
+    if batch && (symbols.is_empty() || symbols.len() > max) {
         return Err(EngineError::SymbolCount(
             capability.domain.label(),
-            "1 到 10".to_string(),
+            format!("1 到 {max}"),
+            symbols.len(),
+        ));
+    }
+    if optional_batch && symbols.len() > max {
+        return Err(EngineError::SymbolCount(
+            capability.domain.label(),
+            format!("0 到 {max}"),
             symbols.len(),
         ));
     }
@@ -240,13 +252,23 @@ fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
     let as_of_date = &as_of_date[..10];
     let symbol = req.symbols.first().cloned().unwrap_or_default();
     let symbols = req.symbols.join(",");
+    // 二选一契约（thscode / thscodes）：单只走单值参数，多只走批量参数，避免上游 1004。
+    let either_or = capability
+        .params
+        .iter()
+        .any(|p| p.source == "symbol_optional")
+        && capability
+            .params
+            .iter()
+            .any(|p| p.source == "symbols_optional");
+    let single_only = !either_or || req.symbols.len() == 1;
     let mut params = Map::new();
     for param in &capability.params {
         let value = match param.source.as_str() {
             "symbol" => Some(json!(symbol)),
-            "symbol_optional" => (!symbol.is_empty()).then(|| json!(symbol)),
+            "symbol_optional" => (!symbol.is_empty() && single_only).then(|| json!(symbol)),
             "symbols" => Some(json!(symbols)),
-            "symbols_optional" => (!symbols.is_empty()).then(|| json!(symbols)),
+            "symbols_optional" => (!symbols.is_empty() && !single_only).then(|| json!(symbols)),
             "as_of_ms" => Some(json!(as_of_ms)),
             "as_of_date" => Some(json!(as_of_date)),
             "as_of_compact" => Some(json!(as_of_date.replace('-', ""))),
@@ -524,6 +546,7 @@ fn as_f64(value: &Value) -> Option<f64> {
     match value {
         Value::Number(number) => number.as_f64(),
         Value::String(text) => text.trim().parse::<f64>().ok(),
+        Value::Bool(flag) => Some(if *flag { 1.0 } else { 0.0 }),
         _ => None,
     }
 }
@@ -700,11 +723,13 @@ mod tests {
     }
 
     #[test]
-    fn pending_capability_is_rejected_without_http() {
-        let err = resolve_capability(&req("meta", Some("meta/tickers/search"))).unwrap_err();
-        assert_eq!(err.code(), "fuyao.capability_pending");
-        let cap = capabilities::find("meta/tickers/search").unwrap();
-        assert_eq!(cap.status, Status::Pending);
+    fn meta_tickers_search_resolves_to_implemented() {
+        let cap = resolve_capability(&req("meta", Some("meta/tickers/search"))).unwrap();
+        assert_eq!(cap.status, Status::Implemented);
+        assert!(cap.rows.is_some());
+        let cap = resolve_capability(&req("dump", Some("dump/market-dumps/daily-k/download-url")))
+            .unwrap();
+        assert_eq!(cap.status, Status::Implemented);
     }
 
     #[test]
@@ -1093,5 +1118,150 @@ mod tests {
             "2026-12-04 10:45:09"
         );
         assert!(!texts.contains_key("seo_key"));
+    }
+
+    #[test]
+    fn nav_volatility_rows_map_rsi() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("fund/performance/nav-volatility").unwrap();
+        let data = json!({"item": [
+            {"thscode": "510300.SH", "rsi": 0.6589},
+            {"thscode": "158001.SZ", "rsi": 0.4504},
+        ]});
+        let rows = rows_for(
+            cap,
+            &["510300.SH".to_string(), "158001.SZ".to_string()],
+            &data,
+            as_of,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].symbol, "510300.SH");
+        assert_eq!(rows[0].value, 0.6589);
+        assert_eq!(rows[0].event_time, "2026-12-25T15:00:00");
+    }
+
+    #[test]
+    fn meta_tickers_search_rows_carry_text_fields() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("meta/tickers/search").unwrap();
+        let data = json!({"item": [{
+            "thscode": "601318.SH",
+            "ticker": "601318",
+            "name": "中国平安",
+            "exchange": "SH",
+            "asset_type": "a-share",
+            "currency": "CNY",
+            "list_date": "2007-03-01",
+            "end_date": null,
+            "last_trade_date": null,
+            "last_delivery_date": null,
+        }]});
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "601318.SH");
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(texts.get("name").unwrap(), "中国平安");
+        assert_eq!(texts.get("exchange").unwrap(), "SH");
+        assert_eq!(texts.get("list_date").unwrap(), "2007-03-01");
+        assert!(!texts.contains_key("end_date"));
+    }
+
+    #[test]
+    fn market_dump_download_url_rows_carry_presigned_link() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("dump/market-dumps/daily-k/download-url").unwrap();
+        let data = json!({
+            "presigned_url": "https://o.thsi.cn/x.parquet?sig=1",
+            "presigned_url_expires_at": "2026-12-29T07:36:57+08:00",
+            "expires_in_seconds": 300,
+        });
+        let rows = rows_for(cap, &["daily-k".to_string()], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "daily-k");
+        assert_eq!(rows[0].value, 300.0);
+        assert_eq!(rows[0].event_time, "2026-12-25T15:00:00");
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(
+            texts.get("presigned_url").unwrap(),
+            "https://o.thsi.cn/x.parquet?sig=1"
+        );
+        assert_eq!(
+            texts.get("presigned_url_expires_at").unwrap(),
+            "2026-12-29T07:36:57+08:00"
+        );
+    }
+
+    #[test]
+    fn batch_symbol_limits_follow_doc_per_capability() {
+        let hundred: Vec<String> = (0..100).map(|i| format!("{i:06}.SZ")).collect();
+        let auction = capabilities::find("a-share/auction/snapshot").unwrap();
+        assert!(validate_symbols(auction, &hundred).is_ok());
+        let mut too_many = hundred.clone();
+        too_many.push("000001.SZ".to_string());
+        assert!(validate_symbols(auction, &too_many).is_err());
+        let anomaly = capabilities::find("a-share/special-data/anomaly-analysis-stock").unwrap();
+        let fifty: Vec<String> = (0..50).map(|i| format!("{i:06}.SZ")).collect();
+        assert!(validate_symbols(anomaly, &fifty).is_ok());
+        assert!(validate_symbols(anomaly, &hundred).is_err());
+        let drawdowns = capabilities::find("fund/performance/drawdowns").unwrap();
+        assert!(validate_symbols(drawdowns, &[]).is_ok());
+        assert!(validate_symbols(drawdowns, &hundred[..20]).is_ok());
+        assert!(validate_symbols(drawdowns, &hundred[..21]).is_err());
+    }
+
+    #[test]
+    fn fund_performance_drawdowns_choose_single_or_batch_param() {
+        let as_of_ms = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("fund/performance/drawdowns").unwrap();
+        let mut request = req("fund", Some("fund/performance/drawdowns"));
+        request.symbols = vec!["510300.SH".to_string()];
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["thscode"], json!("510300.SH"));
+        assert!(!params.as_object().unwrap().contains_key("thscodes"));
+        request.symbols = vec!["510300.SH".to_string(), "159915.SZ".to_string()];
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["thscodes"], json!("510300.SH,159915.SZ"));
+        assert!(!params.as_object().unwrap().contains_key("thscode"));
+    }
+
+    #[test]
+    fn bool_fields_map_to_one_and_zero() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
+        let data = json!({"item": [{
+            "thscode": "603986.SH",
+            "last_price": 118.23,
+            "is_st": false,
+            "is_new": true,
+        }]});
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        let fields = rows[0].fields.as_ref().unwrap();
+        assert_eq!(fields.get("is_st"), Some(&0.0));
+        assert_eq!(fields.get("is_new"), Some(&1.0));
+    }
+
+    #[test]
+    fn fund_quota_rows_keep_string_values_as_text() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("fund/quota/list").unwrap();
+        let data = json!([{
+            "name": "remen",
+            "sub_tab": [{"name": "all", "fund_list": [{
+                "thscode": "539001.OF",
+                "fund_name": "建信纳斯达克100",
+                "quota": "10.00",
+                "year": "16.21",
+                "classify": ["A", "C"],
+            }]}],
+        }]);
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "539001.OF");
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(texts.get("quota").unwrap(), "10.00");
+        assert_eq!(texts.get("fund_name").unwrap(), "建信纳斯达克100");
+        assert_eq!(texts.get("classify").unwrap(), r#"["A","C"]"#);
     }
 }

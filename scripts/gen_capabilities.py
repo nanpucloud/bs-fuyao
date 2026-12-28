@@ -41,6 +41,9 @@ def build() -> dict[str, list[dict[str, str]]]:
         if cap.get("status") != "implemented":
             continue
         domain = cap["domain"]
+        # meta/dump 不是铂书数据域，只保留在引擎注册表，不进 manifest 数据能力。
+        if domain in ("meta", "dump"):
+            continue
         if domain not in CATALOG_DOMAINS:
             raise SystemExit(f"能力 {cap['id']} 的域 {domain} 不在铂书域表内")
         grouped[domain].append({"id": cap["id"], "label": cap["id"]})
@@ -58,7 +61,7 @@ def main() -> None:
         return
     manifest["data_capabilities"] = caps
     MANIFEST.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        json.dumps(manifest, ensure_ascii=False, indent=4) + "\n", encoding="utf-8"
     )
     total = sum(len(items) for items in caps.values())
     print(f"写入 {total} 个能力，覆盖 {len(caps)} 个域")

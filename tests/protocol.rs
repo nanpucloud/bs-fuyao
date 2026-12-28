@@ -473,3 +473,99 @@ async fn news_topic_hot_list_maps_id_text_and_source_time() {
         "2026-12-10 10:45:09"
     );
 }
+
+#[tokio::test]
+async fn meta_tickers_search_maps_rows() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_META", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [{
+            "thscode": "601318.SH",
+            "ticker": "601318",
+            "name": "中国平安",
+            "exchange": "SH",
+            "asset_type": "a-share",
+            "currency": "CNY",
+            "list_date": "2007-03-01",
+            "end_date": null,
+            "last_trade_date": null,
+            "last_delivery_date": null,
+        }]},
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_META",
+        json!({
+            "domain": "meta",
+            "capability": "meta/tickers/search",
+            "symbols": [],
+            "params": {"q": "平安", "limit": 2},
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    let seen = mock.requests.lock().expect("lock")[0].clone();
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert!(seen.contains("q="), "{seen}");
+    assert!(seen.contains("limit=2"), "{seen}");
+    assert_eq!(value["rows"][0]["symbol"], "601318.SH");
+    assert_eq!(value["rows"][0]["text_fields"]["name"], "中国平安");
+    assert_eq!(value["rows"][0]["text_fields"]["list_date"], "2007-03-01");
+}
+
+#[tokio::test]
+async fn nav_volatility_rows_map_rsi() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_NAVVOL", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [{"thscode": "510300.SH", "rsi": 0.6589}]},
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_NAVVOL",
+        json!({
+            "domain": "fund",
+            "capability": "fund/performance/nav-volatility",
+            "symbols": ["510300.SH"],
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["rows"][0]["symbol"], "510300.SH");
+    assert_eq!(value["rows"][0]["value"], 0.6589);
+}
+
+#[tokio::test]
+async fn market_dump_download_url_returns_single_row() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_DUMP", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {
+            "presigned_url": "https://o.thsi.cn/x.parquet?sig=1",
+            "presigned_url_expires_at": "2026-12-29T07:36:57+08:00",
+            "expires_in_seconds": 300,
+        },
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_DUMP",
+        json!({
+            "domain": "dump",
+            "capability": "dump/market-dumps/daily-k/download-url",
+            "symbols": ["daily-k"],
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["rows"][0]["symbol"], "daily-k");
+    assert_eq!(value["rows"][0]["value"], 300.0);
+    assert_eq!(
+        value["rows"][0]["text_fields"]["presigned_url"],
+        "https://o.thsi.cn/x.parquet?sig=1"
+    );
+}
