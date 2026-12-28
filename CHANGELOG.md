@@ -3,6 +3,14 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.5.6] - 2026-12-28
+
+### 修复
+
+- `news/notice/list` 行时间字段改为 `date`（发布日期；原 `publish_time_ms` 不在官方字段中，行时间会退化为 `as_of`）。
+- `a-share/special-data/dragon-tiger-list` 补 `concept_list` 文本字段；`a-share/financials/indicators` 去掉信封字段 `code/message/request_id` 噪音，保留嵌套 `abilities` 为文本 JSON。
+- 回归：`notice_list_rows_use_date_and_text_fields`。
+
 ## [0.5.5] - 2026-12-28
 
 ### 修复

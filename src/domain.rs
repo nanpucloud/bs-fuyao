@@ -1264,4 +1264,46 @@ mod tests {
         assert_eq!(texts.get("fund_name").unwrap(), "建信纳斯达克100");
         assert_eq!(texts.get("classify").unwrap(), r#"["A","C"]"#);
     }
+
+    #[test]
+    fn notice_list_rows_use_date_and_text_fields() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("news/notice/list").unwrap();
+        let data = json!({"items": [{
+            "seq": "60233885",
+            "guid": "4614ce997a1a1ae",
+            "title": "同花顺：2026年三季度报告",
+            "time": "1.792685248233885E9",
+            "date": "2026-10-23",
+            "type": null,
+            "pc_url": "http://news.10jqka.com.cn/field/sn/20261023/60233885.shtml",
+            "note_type": "001001001002001",
+        }], "total": 1041, "is_classify": true});
+        let rows = rows_for(cap, &["300033.SZ".to_string()], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "300033.SZ");
+        assert_eq!(rows[0].event_time, "2026-10-23T00:00:00");
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(texts.get("title").unwrap(), "同花顺：2026年三季度报告");
+        assert_eq!(texts.get("seq").unwrap(), "60233885");
+    }
+
+    #[test]
+    fn financials_indicators_keep_nested_abilities_as_text() {
+        let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/financials/indicators").unwrap();
+        let data = json!({
+            "thscode": "300033.SZ",
+            "report": "2025-1",
+            "abilities": [{"ability": "growth", "indicators": [{"index_id": "total_assets_growth_ratio", "value": "-16.0031"}]}],
+        });
+        let rows = rows_for(cap, &["300033.SZ".to_string()], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(texts.get("report").unwrap(), "2025-1");
+        assert!(texts
+            .get("abilities")
+            .unwrap()
+            .contains("total_assets_growth_ratio"));
+    }
 }

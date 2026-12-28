@@ -665,14 +665,11 @@
    "symbol": "thscode",
    "time": "as_of",
    "value": "presence",
-   "fields": [
-    "code"
-   ],
+   "fields": [],
    "text_fields": [
     "ability",
-    "message",
     "report",
-    "request_id"
+    "abilities"
    ]
   }
  },
@@ -1165,7 +1162,8 @@
     "limit_reason",
     "name",
     "ticker",
-    "trade_date"
+    "trade_date",
+    "concept_list"
    ]
   }
  },
@@ -3862,7 +3860,7 @@
    "kind": "list",
    "list_key": "items",
    "symbol": "thscode",
-   "time": "publish_time_ms",
+   "time": "date",
    "value": "presence",
    "fields": [
     "is_classify"
