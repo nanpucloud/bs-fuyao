@@ -414,3 +414,62 @@ async fn limit_up_ladder_omits_date_and_expands_boards() {
     assert_eq!(rows[0]["text_fields"]["name"], "兆易创新");
     assert_eq!(rows[0]["fields"]["sign_level"], 1.0);
 }
+
+#[tokio::test]
+async fn news_topic_hot_list_maps_id_text_and_source_time() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_HOT_TOPIC", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {"items": [{
+            "id": "5093",
+            "title": "MiniMax M4 发布：2.74万亿参数，显存压力转给SSD",
+            "cover": "http://u.thsi.cn/imgsrc/news/a.jpg",
+            "url": "https://news.10jqka.com.cn/deep-topic/topic/dt_1",
+            "type": "DEEP_TOPIC",
+            "seo_key": null,
+            "propagation_chain": "显存瓶颈->SSD扩容->存储链量升",
+            "important_flag": 1,
+            "pinned_flag": 1,
+            "pin_label": "架构升级！",
+            "source_created_at": "2026-12-10 10:43:34",
+            "source_updated_at": "2026-12-10 10:45:09",
+        }]},
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_HOT_TOPIC",
+        json!({
+            "domain": "news",
+            "capability": "news/topic/hot-list",
+            "symbols": [],
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    let seen = mock.requests.lock().expect("lock")[0].clone();
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert!(seen.contains("limit=10"), "{seen}");
+    let row = &value["rows"][0];
+    assert_eq!(row["symbol"], "5093");
+    assert_eq!(row["event_time"], "2026-12-10T02:43:34");
+    assert_eq!(row["fields"]["important_flag"], 1.0);
+    assert_eq!(row["fields"]["pinned_flag"], 1.0);
+    assert_eq!(
+        row["text_fields"]["title"],
+        "MiniMax M4 发布：2.74万亿参数，显存压力转给SSD"
+    );
+    assert_eq!(
+        row["text_fields"]["url"],
+        "https://news.10jqka.com.cn/deep-topic/topic/dt_1"
+    );
+    assert_eq!(
+        row["text_fields"]["propagation_chain"],
+        "显存瓶颈->SSD扩容->存储链量升"
+    );
+    assert_eq!(row["text_fields"]["pin_label"], "架构升级！");
+    assert_eq!(
+        row["text_fields"]["source_updated_at"],
+        "2026-12-10 10:45:09"
+    );
+}

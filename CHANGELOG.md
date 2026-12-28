@@ -3,6 +3,14 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.5.4] - 2026-12-28
+
+### 修复
+
+- `news/topic/hot-list` 行映射：`symbol` 改为 `id`（原 `seq` 不存在）、`time` 改为 `source_created_at`、`fields` 映射 `important_flag/pinned_flag`、`text_fields` 映射 `title/cover/url/type/seo_key/propagation_chain/pin_label/source_created_at/source_updated_at`。
+- `normalize_time` 支持 `yyyy-MM-dd HH:MM:SS` 空格格式（北京墙钟折 UTC）。
+- 回归：`news_topic_hot_list_rows_carry_id_text_and_source_time`、`news_topic_hot_list_maps_id_text_and_source_time`、`time_strings_normalize_to_contract`。
+
 ## [0.5.3] - 2026-12-28
 
 ### 修复

@@ -3077,10 +3077,24 @@
   "rows": {
    "kind": "list",
    "list_key": "items",
-   "symbol": "seq",
-   "time": "publish_time_ms",
+   "symbol": "id",
+   "time": "source_created_at",
    "value": "presence",
-   "fields": []
+   "fields": [
+    "important_flag",
+    "pinned_flag"
+   ],
+   "text_fields": [
+    "title",
+    "cover",
+    "url",
+    "type",
+    "seo_key",
+    "propagation_chain",
+    "pin_label",
+    "source_created_at",
+    "source_updated_at"
+   ]
   }
  },
  {

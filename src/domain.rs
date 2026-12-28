@@ -548,6 +548,17 @@ fn normalize_time(value: &Value) -> Option<String> {
                 }
                 return Some(head.to_string());
             }
+            if text.len() >= 19 && text.as_bytes()[10] == b' ' {
+                let head = &text[..19];
+                if head.ends_with("00:00:00") {
+                    return Some(format!("{}T00:00:00", &head[..10]));
+                }
+                if let Ok(naive) = NaiveDateTime::parse_from_str(head, "%Y-%m-%d %H:%M:%S") {
+                    let utc = Utc.from_utc_datetime(&naive) - chrono::Duration::hours(8);
+                    return Some(utc.format("%Y-%m-%dT%H:%M:%S").to_string());
+                }
+                return Some(format!("{}T00:00:00", &head[..10]));
+            }
             if text.len() == 10 && text.as_bytes()[4] == b'-' && text.as_bytes()[7] == b'-' {
                 return Some(format!("{text}T00:00:00"));
             }
@@ -858,6 +869,10 @@ mod tests {
             normalize_time(&json!("2026-09-10T09:30:00")).as_deref(),
             Some("2026-09-10T01:30:00")
         );
+        assert_eq!(
+            normalize_time(&json!("2026-12-04 10:43:34")).as_deref(),
+            Some("2026-12-04T02:43:34")
+        );
     }
 
     #[test]
@@ -1011,5 +1026,72 @@ mod tests {
         );
         assert_eq!(first.fields.as_ref().unwrap().get("sign_level"), Some(&1.0));
         assert!(rows.iter().all(|row| row.symbol != "300750.SZ"));
+    }
+
+    #[test]
+    fn news_topic_hot_list_rows_carry_id_text_and_source_time() {
+        let as_of = parse_as_of("2026-12-27T12:00:00").unwrap();
+        let cap = capabilities::find("news/topic/hot-list").unwrap();
+        let data = json!({"items": [
+            {
+                "id": "5093",
+                "title": "MiniMax M4 发布：2.74万亿参数，显存压力转给SSD",
+                "cover": "http://u.thsi.cn/imgsrc/news/a.jpg",
+                "url": "https://news.10jqka.com.cn/deep-topic/topic/dt_1",
+                "type": "DEEP_TOPIC",
+                "seo_key": null,
+                "propagation_chain": "显存瓶颈->SSD扩容->存储链量升",
+                "important_flag": 1,
+                "pinned_flag": 1,
+                "pin_label": "架构升级！",
+                "source_created_at": "2026-12-04 10:43:34",
+                "source_updated_at": "2026-12-04 10:45:09",
+            },
+            {
+                "id": "5033",
+                "title": "未来专题",
+                "cover": null,
+                "url": "https://news.10jqka.com.cn/deep-topic/topic/dt_2",
+                "type": "DEEP_TOPIC",
+                "seo_key": null,
+                "propagation_chain": null,
+                "important_flag": 0,
+                "pinned_flag": 0,
+                "pin_label": "",
+                "source_created_at": "2026-12-28 10:00:00",
+                "source_updated_at": "2026-12-28 10:01:00",
+            },
+        ]});
+        let rows = rows_for(cap, &[], &data, as_of).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].symbol, "5093");
+        assert_eq!(rows[0].event_time, "2026-12-04T02:43:34");
+        let fields = rows[0].fields.as_ref().unwrap();
+        assert_eq!(fields.get("important_flag"), Some(&1.0));
+        assert_eq!(fields.get("pinned_flag"), Some(&1.0));
+        let texts = rows[0].text_fields.as_ref().unwrap();
+        assert_eq!(
+            texts.get("title").unwrap(),
+            "MiniMax M4 发布：2.74万亿参数，显存压力转给SSD"
+        );
+        assert_eq!(
+            texts.get("cover").unwrap(),
+            "http://u.thsi.cn/imgsrc/news/a.jpg"
+        );
+        assert_eq!(
+            texts.get("url").unwrap(),
+            "https://news.10jqka.com.cn/deep-topic/topic/dt_1"
+        );
+        assert_eq!(texts.get("type").unwrap(), "DEEP_TOPIC");
+        assert_eq!(
+            texts.get("propagation_chain").unwrap(),
+            "显存瓶颈->SSD扩容->存储链量升"
+        );
+        assert_eq!(texts.get("pin_label").unwrap(), "架构升级！");
+        assert_eq!(
+            texts.get("source_updated_at").unwrap(),
+            "2026-12-04 10:45:09"
+        );
+        assert!(!texts.contains_key("seo_key"));
     }
 }
