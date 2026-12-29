@@ -42,6 +42,26 @@ async fn meta_search_reaches_key_check_not_pending() {
 }
 
 #[tokio::test]
+async fn missing_required_param_is_rejected_before_http() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_REQ", "test-key");
+    let payload = json!({
+        "action": "read",
+        "domain": "fundamental",
+        "capability": "a-share/financials/indicators",
+        "as_of": "2026-12-11T15:00:00",
+        "symbols": ["300033.SZ"],
+        "config": {"base_url": "http://127.0.0.1:9", "api_key_env": "BS_FUYAO_TEST_KEY_REQ"},
+    });
+    let (value, exit) = handle(&payload.to_string()).await;
+    assert_eq!(exit, 1, "{value}");
+    assert_eq!(value["error"]["code"], "fuyao.missing_param", "{value}");
+    assert!(value["error"]["message"]
+        .as_str()
+        .unwrap_or_default()
+        .contains("report"));
+}
+
+#[tokio::test]
 async fn client_only_capability_is_rejected_before_http() {
     expect_error(
         Some("@a-share/capital-flow/snapshot"),

@@ -73,6 +73,9 @@ pub enum Status {
 pub struct Param {
     pub name: String,
     pub source: String,
+    /// 上游必填且插件无默认值：发请求前本地校验，缺参返回 `fuyao.missing_param`。
+    #[serde(default)]
+    pub required: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -97,6 +100,9 @@ pub struct Rows {
     /// 第二组行：同一响应里另一组数组记录，按各自的 `list_key` 展开成额外行。
     #[serde(default)]
     pub extra_groups: Vec<RowGroup>,
+    /// 行组标签：写入 `text_fields["group"]`，用于区分同一能力里不同来源的行。
+    #[serde(default)]
+    pub label: Option<String>,
 }
 
 /// 额外分组的行映射：与主 `Rows` 同构，但没有 `kind`（固定按 `list_key` 取数组）。
@@ -113,6 +119,9 @@ pub struct RowGroup {
     pub fields: Vec<String>,
     #[serde(default)]
     pub text_fields: Vec<String>,
+    /// 行组标签：写入 `text_fields["group"]`。
+    #[serde(default)]
+    pub label: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -277,6 +286,22 @@ mod tests {
                     assert!(!group.symbol.is_empty(), "{} 第二组缺标的映射", cap.id);
                     assert!(!group.time.is_empty(), "{} 第二组缺时间映射", cap.id);
                     assert!(!group.value.is_empty(), "{} 第二组缺主值映射", cap.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn required_params_use_config_source() {
+        for cap in all() {
+            for param in &cap.params {
+                if param.required {
+                    assert!(
+                        param.source.starts_with("config.") && param.source.contains('|'),
+                        "{} 的必填参数 {} 来源应为 config.<name>|...",
+                        cap.id,
+                        param.name
+                    );
                 }
             }
         }

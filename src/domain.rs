@@ -40,6 +40,8 @@ pub enum EngineError {
     SymbolCount(&'static str, String, usize),
     #[error("未配置 API Key：环境变量 {0} 为空或未设置")]
     MissingApiKey(String),
+    #[error("缺少必填参数 {0}；请在请求 params 或 config.params 中传入")]
+    MissingParam(String),
     #[error("上游调用失败：code={code:?} http={http:?} {message}")]
     Upstream {
         code: Option<i64>,
@@ -62,6 +64,7 @@ impl EngineError {
             Self::CapabilityMapping(_) => "fuyao.capability_mapping",
             Self::SymbolCount(..) => "fuyao.symbol_count",
             Self::MissingApiKey(_) => "fuyao.missing_api_key",
+            Self::MissingParam(_) => "fuyao.missing_param",
             Self::Upstream { .. } => "fuyao.upstream",
         }
     }
@@ -147,6 +150,7 @@ pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
     );
     let base = req.config.base_url.as_deref().unwrap_or(DEFAULT_BASE);
     let params = params_for(capability, &req, as_of_ms);
+    require_params(capability, &params)?;
     let result = client
         .get(base, &api_key, &capability.endpoint, &params)
         .await;
@@ -160,6 +164,28 @@ pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
     let mut rows = rows_for(capability, &req.symbols, &result.data, as_of_ms)?;
     rows.sort_by(|a, b| a.event_time.cmp(&b.event_time));
     Ok(rows)
+}
+
+/// 必填参数本地校验：`required` 参数在 `params_for` 结果里缺失或为空时直接报错，
+/// 不向上游发请求（上游会返回 1001，且白耗一次配额）。
+fn require_params(capability: &Capability, params: &Value) -> Result<(), EngineError> {
+    for param in &capability.params {
+        if !param.required {
+            continue;
+        }
+        let present = params
+            .get(&param.name)
+            .map(|value| match value {
+                Value::Null => false,
+                Value::String(text) => !text.trim().is_empty(),
+                _ => true,
+            })
+            .unwrap_or(false);
+        if !present {
+            return Err(EngineError::MissingParam(param.name.clone()));
+        }
+    }
+    Ok(())
 }
 
 /// 请求里的 `capability` 优先；缺省时取所属域的默认能力。
@@ -387,6 +413,7 @@ fn rows_for(
             value: &spec.value,
             fields: &spec.fields,
             text_fields: &spec.text_fields,
+            label: spec.label.as_deref(),
         },
         lenient,
         as_of_ms,
@@ -405,6 +432,7 @@ fn rows_for(
                 value: &group.value,
                 fields: &group.fields,
                 text_fields: &group.text_fields,
+                label: group.label.as_deref(),
             },
             true,
             as_of_ms,
@@ -420,6 +448,7 @@ struct RowSpec<'a> {
     value: &'a str,
     fields: &'a [String],
     text_fields: &'a [String],
+    label: Option<&'a str>,
 }
 
 fn map_records(
@@ -501,6 +530,9 @@ fn map_records(
                 }
                 _ => {}
             }
+        }
+        if let Some(label) = spec.label {
+            texts.insert("group".to_string(), label.to_string());
         }
         rows.push(Row {
             symbol,
@@ -1398,6 +1430,9 @@ mod tests {
         assert_eq!(hot.event_time, "2026-12-25T15:00:00");
         let texts = hot.text_fields.as_ref().unwrap();
         assert!(texts.get("rows").unwrap().contains("002045.SZ"));
+        assert_eq!(texts.get("group").unwrap(), "hot_money");
+        let stock_texts = stock.text_fields.as_ref().unwrap();
+        assert_eq!(stock_texts.get("group").unwrap(), "stock");
     }
 
     #[test]
@@ -1437,8 +1472,36 @@ mod tests {
         assert_eq!(average.symbol, "IC2703.CFE");
         assert_eq!(average.event_time, "2026-12-25T00:00:00");
         assert_eq!(
+            average.text_fields.as_ref().unwrap().get("group").unwrap(),
+            "average"
+        );
+        assert_eq!(
+            position.text_fields.as_ref().unwrap().get("group").unwrap(),
+            "position"
+        );
+        assert_eq!(
             average.fields.as_ref().unwrap().get("company_short_avg"),
             Some(&5900.25)
         );
+    }
+
+    #[test]
+    fn required_param_missing_is_rejected_locally() {
+        let as_of_ms = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let cap = capabilities::find("a-share/financials/indicators").unwrap();
+        let mut request = req("fundamental", Some("a-share/financials/indicators"));
+        let params = params_for(cap, &request, as_of_ms);
+        let err = require_params(cap, &params).unwrap_err();
+        assert_eq!(err.code(), "fuyao.missing_param");
+        assert!(err.to_string().contains("report"));
+        request.params = Some(Map::from_iter([("report".to_string(), json!("2025-1"))]));
+        let params = params_for(cap, &request, as_of_ms);
+        assert!(require_params(cap, &params).is_ok());
+        assert_eq!(params["report"], json!("2025-1"));
+        request.params = None;
+        request.config.params = Some(Map::from_iter([("report".to_string(), json!("2024-4"))]));
+        let params = params_for(cap, &request, as_of_ms);
+        assert!(require_params(cap, &params).is_ok());
+        assert_eq!(params["report"], json!("2024-4"));
     }
 }

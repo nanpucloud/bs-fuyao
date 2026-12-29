@@ -60,7 +60,7 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
 稳定错误码：`fuyao.invalid_payload`、`fuyao.invalid_action`、`fuyao.invalid_as_of`、
 `fuyao.domain_unsupported`、`fuyao.capability_unknown`、`fuyao.capability_pending`、
 `fuyao.capability_not_public`、`fuyao.capability_domain_mismatch`、`fuyao.capability_mapping`、
-`fuyao.symbol_count`、`fuyao.missing_api_key`、`fuyao.upstream`。
+`fuyao.symbol_count`、`fuyao.missing_api_key`、`fuyao.missing_param`、`fuyao.upstream`。
 
 约定：
 
@@ -90,6 +90,8 @@ release 二进制约 3.9 MB，低于插件包单文件 50 MB 上限。
   生成；`tests/version.rs` 校验文档与注册表一致。
 - 发布用 `scripts/release.sh`（测试 → release 构建 → `dist/` 打包 + `SHA256SUMS` → annotated tag）；
   签名必须离线人工完成，脚本不接触私钥。
+- 官方文档漂移检查：`python3 scripts/check_doc_drift.py`（端点/参数/必填标记；`--fields` 追加字段比对）。
+  需要联网，不参与 `cargo test`；无法联网时跳过并返回 0。
 - 版本规则、兼容矩阵、升级/回滚流程见 `docs/版本策略-v1.md`。
 
 ## 接入铂书（B72 已支持）

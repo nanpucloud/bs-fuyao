@@ -70,7 +70,11 @@ def note_for(cap: dict) -> str:
     fields = rows.get("fields") or []
     value_text = "存在即 1.0" if value == "presence" else value
     suffix = f" + {len(fields)} 个附加字段" if fields else ""
-    return f"{kind}；主值 `{value_text}`{suffix}"
+    note = f"{kind}；主值 `{value_text}`{suffix}"
+    required = [p["name"] for p in cap.get("params") or [] if p.get("required")]
+    if required:
+        note += "；必填参数：" + "、".join(f"`{name}`" for name in required)
+    return note
 
 
 def render(caps: list[dict]) -> str:

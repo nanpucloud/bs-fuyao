@@ -656,7 +656,8 @@
    },
    {
     "name": "report",
-    "source": "config.report|"
+    "source": "config.report|",
+    "required": true
    }
   ],
   "rows": {
@@ -1174,9 +1175,11 @@
      "fields": [],
      "text_fields": [
       "rows"
-     ]
+     ],
+     "label": "hot_money"
     }
-   ]
+   ],
+   "label": "stock"
   }
  },
  {
@@ -1673,23 +1676,28 @@
    },
    {
     "name": "buy_conditions",
-    "source": "config.buy_conditions|"
+    "source": "config.buy_conditions|",
+    "required": true
    },
    {
     "name": "sell_conditions",
-    "source": "config.sell_conditions|"
+    "source": "config.sell_conditions|",
+    "required": true
    },
    {
     "name": "buy_frequency_type",
-    "source": "config.buy_frequency_type|"
+    "source": "config.buy_frequency_type|",
+    "required": true
    },
    {
     "name": "max_buy_times",
-    "source": "config.max_buy_times|"
+    "source": "config.max_buy_times|",
+    "required": true
    },
    {
     "name": "per_buy_amount",
-    "source": "config.per_buy_amount|"
+    "source": "config.per_buy_amount|",
+    "required": true
    }
   ],
   "rows": {
@@ -2091,7 +2099,8 @@
    },
    {
     "name": "range",
-    "source": "config.range|"
+    "source": "config.range|",
+    "required": true
    }
   ],
   "rows": {
@@ -2271,7 +2280,8 @@
   "params": [
    {
     "name": "subscribe",
-    "source": "config.subscribe|"
+    "source": "config.subscribe|",
+    "required": true
    }
   ],
   "rows": {
@@ -2532,7 +2542,8 @@
    },
    {
     "name": "report_type",
-    "source": "config.report_type|"
+    "source": "config.report_type|",
+    "required": true
    },
    {
     "name": "end_date",
@@ -2665,7 +2676,8 @@
    },
    {
     "name": "report_type",
-    "source": "config.report_type|"
+    "source": "config.report_type|",
+    "required": true
    },
    {
     "name": "end_date",
@@ -3214,7 +3226,8 @@
    },
    {
     "name": "variety",
-    "source": "config.variety|"
+    "source": "config.variety|",
+    "required": true
    },
    {
     "name": "date",
@@ -3256,11 +3269,13 @@
    },
    {
     "name": "variety",
-    "source": "config.variety|"
+    "source": "config.variety|",
+    "required": true
    },
    {
     "name": "company",
-    "source": "config.company|"
+    "source": "config.company|",
+    "required": true
    },
    {
     "name": "start_date",
@@ -3295,9 +3310,11 @@
      "fields": [
       "company_short_avg"
      ],
-     "text_fields": []
+     "text_fields": [],
+     "label": "average"
     }
-   ]
+   ],
+   "label": "position"
   }
  },
  {
@@ -3632,7 +3649,8 @@
   "params": [
    {
     "name": "q",
-    "source": "config.q|"
+    "source": "config.q|",
+    "required": true
    },
    {
     "name": "exchange",

@@ -3,6 +3,22 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.6.0] - 2026-12-29
+
+### 新增
+
+- 必填参数本地校验：能力表参数支持 `required: true`（14 个上游必填且插件无默认值的参数已标记），
+  发请求前检查缺失/空白并返回新错误码 `fuyao.missing_param`（不再依赖上游 1001）。
+- 行组标签：`rows.label` / `extra_groups[].label` 写入 `text_fields["group"]`；
+  `dragon-tiger-list` 标 `stock` / `hot_money`，`contract-historical` 标 `position` / `average`。
+- 官方文档漂移检查脚本 `scripts/check_doc_drift.py`（端点/参数/必填标记，`--fields` 追加字段比对；不联网时跳过）。
+- 能力映射文档备注列标出必填参数；README 补 `fuyao.missing_param` 与漂移脚本说明。
+
+### 回归
+
+- `required_param_missing_is_rejected_locally`、`required_params_use_config_source`、
+  `missing_required_param_is_rejected_before_http`、第二组行测试补 `group` 断言。
+
 ## [0.5.8] - 2026-12-29
 
 ### 修复
