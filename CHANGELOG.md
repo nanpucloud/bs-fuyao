@@ -3,6 +3,14 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.5.8] - 2026-12-29
+
+### 修复
+
+- 日期参数格式对齐官方 `yyyy-MM-dd`（此前误用 `yyyyMMdd` 紧凑格式，上游返回 `1002 Invalid parameter format`）：
+  `a-share/special-data/hot-stock-rank-trend`、`futures/calendar/trading-schedule`、`futures/positions/contract-historical`、`futures/warehouse-receipts/historical` 的 `start_date`/`end_date` 改为 `window_start_date`/`window_end_date`。
+- 回归：`contract_historical_average_item_becomes_second_group` 增加 `start_date` 为 `yyyy-MM-dd` 的断言。
+
 ## [0.5.7] - 2026-12-28
 
 ### 修复

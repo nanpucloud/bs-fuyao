@@ -1422,6 +1422,13 @@ mod tests {
                 "company_short_avg": 5900.25,
             }],
         });
+        let as_of_ms = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let params = params_for(
+            cap,
+            &req("futures", Some("futures/positions/contract-historical")),
+            as_of_ms,
+        );
+        assert_eq!(params["start_date"], json!("2026-12-20"));
         let rows = rows_for(cap, &["IC2703.CFE".to_string()], &data, as_of).unwrap();
         assert_eq!(rows.len(), 2);
         let position = rows.iter().find(|row| row.value == 10.0).unwrap();

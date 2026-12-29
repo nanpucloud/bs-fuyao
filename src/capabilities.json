@@ -1288,11 +1288,11 @@
    },
    {
     "name": "start_date",
-    "source": "window_start_compact"
+    "source": "window_start_date"
    },
    {
     "name": "end_date",
-    "source": "window_end_compact"
+    "source": "window_end_date"
    }
   ],
   "rows": {
@@ -2933,11 +2933,11 @@
    },
    {
     "name": "start_date",
-    "source": "window_start_compact"
+    "source": "window_start_date"
    },
    {
     "name": "end_date",
-    "source": "window_end_compact"
+    "source": "window_end_date"
    }
   ],
   "rows": {
@@ -3264,7 +3264,7 @@
    },
    {
     "name": "start_date",
-    "source": "window_start_compact"
+    "source": "window_start_date"
    }
   ],
   "rows": {
@@ -3485,11 +3485,11 @@
    },
    {
     "name": "start_date",
-    "source": "window_start_compact"
+    "source": "window_start_date"
    },
    {
     "name": "end_date",
-    "source": "window_end_compact"
+    "source": "window_end_date"
    }
   ],
   "rows": {
