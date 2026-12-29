@@ -3,6 +3,20 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.7.0] - 2026-12-29
+
+### 新增
+
+- 仅当日快照端点的 PIT 防护：能力表新增 `current_only`（21 个无日期参数的快照/榜单/实时监控/最新净值/下载链接端点已标记）。
+  `as_of` 的北京自然日不是今天时，引擎不发请求，直接返回 `{"rows": [], "notice": "..."}`，
+  避免把“今天”的快照标成历史 `as_of`（未来数据泄漏）；同一天（含 UTC 跨日但北京同日）正常放行。
+- 能力映射文档备注列标出「仅当前快照」；README 补 `notice` 约定。
+
+### 回归
+
+- `current_only_gate_blocks_historical_as_of`、`current_only_capabilities_are_cross_sectional`、
+  `historical_as_of_on_current_only_returns_empty_with_notice`；3 个协议测试改用当天 `as_of`。
+
 ## [0.6.0] - 2026-12-29
 
 ### 新增

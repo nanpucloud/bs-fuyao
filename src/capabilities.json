@@ -209,7 +209,8 @@
     "ticker"
    ]
   },
-  "max_symbols": 100
+  "max_symbols": 100,
+  "current_only": true
  },
  {
   "id": "a-share/auction/short-term-benchmark",
@@ -280,7 +281,8 @@
     "ticker"
    ]
   },
-  "max_symbols": 100
+  "max_symbols": 100,
+  "current_only": true
  },
  {
   "id": "a-share/calendar/trading-days",
@@ -846,7 +848,8 @@
    "text_fields": [
     "ticker"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "a-share/special-data/abnormal-monitor-list",
@@ -908,7 +911,8 @@
     "analysis_content",
     "keyword_list"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "a-share/special-data/anomaly-analysis-stock",
@@ -935,7 +939,8 @@
     "keyword_list"
    ]
   },
-  "max_symbols": 50
+  "max_symbols": 50,
+  "current_only": true
  },
  {
   "id": "a-share/special-data/auction-opportunity-dates",
@@ -955,7 +960,8 @@
    "text_fields": [
     "dates"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "a-share/special-data/auction-stock-opportunities",
@@ -1250,7 +1256,8 @@
     "rank_trend",
     "ticker"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "a-share/special-data/hot-stock-list-history",
@@ -1537,7 +1544,8 @@
     "rank_trend",
     "ticker"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "@a-share/special-data/turnover-prediction-snapshot",
@@ -1578,7 +1586,8 @@
     "ticker"
    ]
   },
-  "max_symbols": 100
+  "max_symbols": 100,
+  "current_only": true
  },
  {
   "id": "dump/market-dumps/adjustment-factors/download-url",
@@ -1597,7 +1606,8 @@
     "presigned_url",
     "presigned_url_expires_at"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "dump/market-dumps/daily-k-10d/download-url",
@@ -1616,7 +1626,8 @@
     "presigned_url",
     "presigned_url_expires_at"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "dump/market-dumps/daily-k/download-url",
@@ -1635,7 +1646,8 @@
     "presigned_url",
     "presigned_url_expires_at"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "fund/backtest/indicators",
@@ -2232,7 +2244,8 @@
    "text_fields": [
     "ticker"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "fund/news/article-list",
@@ -2334,7 +2347,8 @@
     "ticker"
    ]
   },
-  "max_symbols": 20
+  "max_symbols": 20,
+  "current_only": true
  },
  {
   "id": "fund/performance/indicators-historical",
@@ -2422,7 +2436,8 @@
     "nav_date"
    ]
   },
-  "max_symbols": 20
+  "max_symbols": 20,
+  "current_only": true
  },
  {
   "id": "fund/performance/nav-volatility",
@@ -2444,7 +2459,8 @@
    "value": "rsi",
    "fields": [],
    "text_fields": []
-  }
+  },
+  "current_only": true
  },
  {
   "id": "fund/performance/returns",
@@ -2503,7 +2519,8 @@
     "return_week"
    ]
   },
-  "max_symbols": 20
+  "max_symbols": 20,
+  "current_only": true
  },
  {
   "id": "fund/portfolio/asset-allocation",
@@ -2813,7 +2830,8 @@
     "name",
     "sub_tab"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "fund/quota/summary",
@@ -2839,7 +2857,8 @@
     "total",
     "buy"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "futures/basis/historical",
@@ -2931,7 +2950,8 @@
     "trade_period",
     "trade_phase"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "futures/calendar/trading-schedule",
@@ -4027,7 +4047,8 @@
     "trade_period",
     "trade_phase"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "options/contracts/detail",

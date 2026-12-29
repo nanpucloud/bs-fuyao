@@ -14,9 +14,16 @@ pub const API_VERSION: &str = "1";
 pub const COMPAT: &str = ">=0.200";
 
 /// 处理一次请求；返回 (stdout JSON, 退出码)。成功 `{"rows":[...]}`，失败 `{"error":{code,message}}`。
+/// 仅当日快照在历史 as_of 下返回空行时附带 `notice` 提示。
 pub async fn handle(input: &str) -> (Value, i32) {
     match domain::run(input).await {
-        Ok(rows) => (json!({"rows": rows}), 0),
+        Ok(outcome) => {
+            let mut payload = json!({"rows": outcome.rows});
+            if let Some(notice) = outcome.notice {
+                payload["notice"] = json!(notice);
+            }
+            (payload, 0)
+        }
         Err(error) => (
             json!({"error": {"code": error.code(), "message": error.to_string()}}),
             1,

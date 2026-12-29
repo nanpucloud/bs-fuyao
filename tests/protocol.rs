@@ -11,6 +11,18 @@ use serde_json::{json, Value};
 
 const AS_OF: &str = "2026-12-11T15:00:00";
 
+/// 当前 UTC 时间（秒精度）：仅当日快照端点必须传今天，否则会被 PIT 防护拦成空行。
+fn today_as_of() -> String {
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_millis() as i64;
+    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ms)
+        .expect("ts")
+        .format("%Y-%m-%dT%H:%M:%S")
+        .to_string()
+}
+
 struct Mock {
     base_url: String,
     requests: Arc<Mutex<Vec<String>>>,
@@ -243,16 +255,17 @@ async fn snapshot_capability_returns_fields_at_as_of() {
         }]},
     }));
     let mock = Mock::start(vec![body]);
+    let today = today_as_of();
     let out = request(
         &mock.base_url,
         "BS_FUYAO_TEST_KEY_SNAPSHOT",
-        json!({"capability": "a-share/prices/snapshot"}),
+        json!({"capability": "a-share/prices/snapshot", "as_of": today}),
     );
     let (value, code) = handle(&out).await;
     mock.finish();
     assert_eq!(code, 0, "{value}");
     assert_eq!(value["rows"][0]["value"], 1277.8);
-    assert_eq!(value["rows"][0]["event_time"], AS_OF);
+    assert_eq!(value["rows"][0]["event_time"], today);
     assert_eq!(value["rows"][0]["fields"]["open_price"], 1252.08);
     assert_eq!(value["rows"][0]["fields"]["volume"], 3098875.0);
 }
@@ -529,6 +542,7 @@ async fn nav_volatility_rows_map_rsi() {
             "domain": "fund",
             "capability": "fund/performance/nav-volatility",
             "symbols": ["510300.SH"],
+            "as_of": today_as_of(),
         }),
     );
     let (value, code) = handle(&out).await;
@@ -557,6 +571,7 @@ async fn market_dump_download_url_returns_single_row() {
             "domain": "dump",
             "capability": "dump/market-dumps/daily-k/download-url",
             "symbols": ["daily-k"],
+            "as_of": today_as_of(),
         }),
     );
     let (value, code) = handle(&out).await;
@@ -568,6 +583,27 @@ async fn market_dump_download_url_returns_single_row() {
         value["rows"][0]["text_fields"]["presigned_url"],
         "https://o.thsi.cn/x.parquet?sig=1"
     );
+}
+
+#[tokio::test]
+async fn historical_as_of_on_current_only_returns_empty_with_notice() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_CURRENT_ONLY", "test-key");
+    let out = request(
+        "http://127.0.0.1:9",
+        "BS_FUYAO_TEST_KEY_CURRENT_ONLY",
+        json!({
+            "domain": "daily",
+            "capability": "a-share/prices/snapshot",
+            "symbols": ["600519.SH"],
+            "as_of": "2026-12-11T15:00:00",
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["rows"].as_array().map(Vec::len), Some(0));
+    let notice = value["notice"].as_str().expect("应带 notice 提示");
+    assert!(notice.contains("a-share/prices/snapshot"), "{notice}");
+    assert!(notice.contains("2026-12-11"), "{notice}");
 }
 
 #[tokio::test]

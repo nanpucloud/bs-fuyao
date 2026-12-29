@@ -131,8 +131,14 @@ pub struct Row {
     pub text_fields: Option<BTreeMap<String, String>>,
 }
 
+/// 一次 `read` 的结果：行 + 可选提示（仅当日快照在历史 as_of 下返回空行的说明）。
+pub struct RunOutcome {
+    pub rows: Vec<Row>,
+    pub notice: Option<String>,
+}
+
 /// 解析并执行一次 `read`；成功返回行，失败返回稳定码错误。
-pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
+pub async fn run(input: &str) -> Result<RunOutcome, EngineError> {
     let req: Request =
         serde_json::from_str(input).map_err(|e| EngineError::InvalidPayload(e.to_string()))?;
     if req.action != "read" {
@@ -142,6 +148,12 @@ pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
     let as_of_ms = parse_as_of(&req.as_of)?;
     validate_symbols(capability, &req.symbols)?;
     let api_key = api_key(&req.config)?;
+    if let Some(notice) = current_only_notice(capability, as_of_ms, now_ms()) {
+        return Ok(RunOutcome {
+            rows: Vec::new(),
+            notice: Some(notice),
+        });
+    }
     let client = FuyaoClient::new(
         req.config
             .min_interval_ms
@@ -163,7 +175,36 @@ pub async fn run(input: &str) -> Result<Vec<Row>, EngineError> {
     }
     let mut rows = rows_for(capability, &req.symbols, &result.data, as_of_ms)?;
     rows.sort_by(|a, b| a.event_time.cmp(&b.event_time));
-    Ok(rows)
+    Ok(RunOutcome { rows, notice: None })
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn beijing_day(ms: i64) -> Option<String> {
+    DateTime::<Utc>::from_timestamp_millis(ms)
+        .map(|dt| dt.with_timezone(&shanghai()).format("%Y-%m-%d").to_string())
+}
+
+/// 仅当日快照端点：`as_of` 的北京自然日不是今天时返回空行 + 提示，
+/// 避免把“今天”的快照标成历史 `as_of`（未来数据泄漏）。
+fn current_only_notice(capability: &Capability, as_of_ms: i64, now_ms: i64) -> Option<String> {
+    if !capability.current_only {
+        return None;
+    }
+    let as_of_day = beijing_day(as_of_ms)?;
+    let today = beijing_day(now_ms)?;
+    if as_of_day == today {
+        return None;
+    }
+    Some(format!(
+        "{} 仅提供当前快照（无日期参数）；as_of 的北京自然日 {as_of_day} 不是今天 {today}，已返回空行，避免把今天的数据标成历史日期",
+        capability.id
+    ))
 }
 
 /// 必填参数本地校验：`required` 参数在 `params_for` 结果里缺失或为空时直接报错，
@@ -1503,5 +1544,21 @@ mod tests {
         let params = params_for(cap, &request, as_of_ms);
         assert!(require_params(cap, &params).is_ok());
         assert_eq!(params["report"], json!("2024-4"));
+    }
+
+    #[test]
+    fn current_only_gate_blocks_historical_as_of() {
+        let cap = capabilities::find("a-share/prices/snapshot").unwrap();
+        let as_of = parse_as_of("2026-12-25T12:00:00").unwrap();
+        let now = parse_as_of("2026-12-29T01:00:00").unwrap();
+        let notice = current_only_notice(cap, as_of, now).expect("历史 as_of 应拦截");
+        assert!(notice.contains("2026-12-25"), "{notice}");
+        assert!(notice.contains("2026-12-29"), "{notice}");
+        assert!(current_only_notice(cap, now, now).is_none());
+        // 北京自然日口径：2026-12-28T20:00Z = 北京 12-29 04:00，与 now 同日，放行。
+        let late_utc = parse_as_of("2026-12-28T20:00:00").unwrap();
+        assert!(current_only_notice(cap, late_utc, now).is_none());
+        let other = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
+        assert!(current_only_notice(other, as_of, now).is_none());
     }
 }

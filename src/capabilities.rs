@@ -137,6 +137,10 @@ pub struct Capability {
     /// 批量标的端点允许的最大标的数；缺省按 10。
     #[serde(default)]
     pub max_symbols: Option<usize>,
+    /// 仅当前快照（无日期参数）：`as_of` 不是今天（北京自然日）时返回空行 + notice，
+    /// 避免把“今天”的快照标成历史 `as_of`（PIT 泄漏）。
+    #[serde(default)]
+    pub current_only: bool,
 }
 
 impl Capability {
@@ -287,6 +291,23 @@ mod tests {
                     assert!(!group.time.is_empty(), "{} 第二组缺时间映射", cap.id);
                     assert!(!group.value.is_empty(), "{} 第二组缺主值映射", cap.id);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn current_only_capabilities_are_cross_sectional() {
+        for cap in all() {
+            if cap.current_only {
+                let rows = cap
+                    .rows
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("{} 标了 current_only 但缺行映射", cap.id));
+                assert_eq!(
+                    rows.time, "as_of",
+                    "{} 标了 current_only 但 time 不是 as_of",
+                    cap.id
+                );
             }
         }
     }

@@ -74,6 +74,8 @@ def note_for(cap: dict) -> str:
     required = [p["name"] for p in cap.get("params") or [] if p.get("required")]
     if required:
         note += "；必填参数：" + "、".join(f"`{name}`" for name in required)
+    if cap.get("current_only"):
+        note += "；仅当前快照（历史 as_of 返回空行 + notice）"
     return note
 
 
