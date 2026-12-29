@@ -244,6 +244,7 @@ mod tests {
             "symbols",
             "symbols_optional",
             "as_of_ms",
+            "as_of_day_ms",
             "as_of_date",
             "as_of_compact",
             "window_start_ms",
@@ -296,17 +297,23 @@ mod tests {
     }
 
     #[test]
-    fn current_only_capabilities_are_cross_sectional() {
+    fn current_only_capabilities_have_no_date_scope() {
         for cap in all() {
-            if cap.current_only {
-                let rows = cap
-                    .rows
-                    .as_ref()
-                    .unwrap_or_else(|| panic!("{} 标了 current_only 但缺行映射", cap.id));
-                assert_eq!(
-                    rows.time, "as_of",
-                    "{} 标了 current_only 但 time 不是 as_of",
-                    cap.id
+            if !cap.current_only {
+                continue;
+            }
+            assert!(
+                cap.rows.is_some(),
+                "{} 标了 current_only 但缺行映射",
+                cap.id
+            );
+            for param in &cap.params {
+                let scoped = param.source.starts_with("window_")
+                    || matches!(param.source.as_str(), "as_of_date" | "as_of_compact");
+                assert!(
+                    !scoped,
+                    "{} 标了 current_only 但参数 {} 带日期范围（{}）",
+                    cap.id, param.name, param.source
                 );
             }
         }

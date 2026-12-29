@@ -315,8 +315,9 @@ fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
         as_of_ms,
         req.config.lookback_days.unwrap_or(DEFAULT_LOOKBACK_DAYS),
     );
-    let as_of_date = format_ms(as_of_ms);
-    let as_of_date = &as_of_date[..10];
+    // 日期口径与铂书/其他插件一致：取 as_of 的 UTC 日期前缀（不是北京自然日）。
+    let as_of_date = utc_date(as_of_ms);
+    let as_of_day_ms = shanghai_day_ms(as_of_ms);
     let symbol = req.symbols.first().cloned().unwrap_or_default();
     let symbols = req.symbols.join(",");
     // 二选一契约（thscode / thscodes）：单只走单值参数，多只走批量参数，避免上游 1004。
@@ -337,6 +338,7 @@ fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
             "symbols" => Some(json!(symbols)),
             "symbols_optional" => (!symbols.is_empty() && !single_only).then(|| json!(symbols)),
             "as_of_ms" => Some(json!(as_of_ms)),
+            "as_of_day_ms" => Some(json!(as_of_day_ms)),
             "as_of_date" => Some(json!(as_of_date)),
             "as_of_compact" => Some(json!(as_of_date.replace('-', ""))),
             "window_start_ms" => Some(json!(start_ms)),
@@ -516,7 +518,7 @@ fn map_records(
             }
         });
         let event_time = if spec.time == "as_of" {
-            format_ms(as_of_ms)
+            utc_ms(as_of_ms)
         } else {
             match record.get(spec.time).and_then(normalize_time) {
                 Some(time) => time,
@@ -770,11 +772,10 @@ fn format_ms(ms: i64) -> String {
     }
 }
 
-/// `[as_of - lookback_days, as_of]` 窗口：行情用毫秒时间戳，日期接口用日期字符串。
+/// `[as_of - lookback_days, as_of]` 窗口：行情用毫秒时间戳，日期接口用 as_of 的 UTC 日期。
 fn window(as_of_ms: i64, lookback_days: i64) -> (i64, i64, String, String) {
-    let as_of = DateTime::<Utc>::from_timestamp_millis(as_of_ms)
-        .expect("as_of 由本模块解析，必然合法")
-        .with_timezone(&shanghai());
+    let as_of =
+        DateTime::<Utc>::from_timestamp_millis(as_of_ms).expect("as_of 由本模块解析，必然合法");
     let start = as_of - chrono::Duration::days(lookback_days.max(0));
     (
         start.timestamp_millis(),
@@ -782,6 +783,33 @@ fn window(as_of_ms: i64, lookback_days: i64) -> (i64, i64, String, String) {
         start.format("%Y-%m-%d").to_string(),
         as_of.format("%Y-%m-%d").to_string(),
     )
+}
+
+/// as_of 的 UTC 日期（`YYYY-MM-DD`），与其他插件的 `as_of[:10]` 口径一致。
+fn utc_date(ms: i64) -> String {
+    DateTime::<Utc>::from_timestamp_millis(ms)
+        .map(|dt| dt.format("%Y-%m-%d").to_string())
+        .unwrap_or_default()
+}
+
+/// 上游交易日毫秒戳（Asia/Shanghai 00:00:00）：取 as_of 的 UTC 日期，再换成该日的上海零点。
+fn shanghai_day_ms(ms: i64) -> i64 {
+    let Some(dt) = DateTime::<Utc>::from_timestamp_millis(ms) else {
+        return 0;
+    };
+    let day = dt.format("%Y-%m-%d").to_string();
+    NaiveDate::parse_from_str(&day, "%Y-%m-%d")
+        .ok()
+        .and_then(|d| d.and_hms_opt(0, 0, 0))
+        .map(|naive| Utc.from_utc_datetime(&naive).timestamp_millis() - 8 * 3_600_000)
+        .unwrap_or(0)
+}
+
+/// UTC 时间戳格式（`YYYY-MM-DDTHH:MM:SS`），用于 `time == "as_of"` 的横截面行。
+fn utc_ms(ms: i64) -> String {
+    DateTime::<Utc>::from_timestamp_millis(ms)
+        .map(|dt| dt.format("%Y-%m-%dT%H:%M:%S").to_string())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -1560,5 +1588,47 @@ mod tests {
         assert!(current_only_notice(cap, late_utc, now).is_none());
         let other = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
         assert!(current_only_notice(other, as_of, now).is_none());
+    }
+
+    #[test]
+    fn date_params_use_utc_date_prefix() {
+        // as_of 2026-12-25T20:00:00Z（北京 12-26 04:00）仍按 UTC 日期 2026-12-25 取数，
+        // 与铂书/其他插件的 as_of[:10] 口径一致。
+        let as_of_ms = parse_as_of("2026-12-25T20:00:00").unwrap();
+        let pool = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
+        let request = req("special_data", Some("a-share/special-data/limit-up-pool"));
+        let params = params_for(pool, &request, as_of_ms);
+        // 交易日毫秒戳 = 2026-12-25 的上海零点 = 2026-12-24T16:00:00Z
+        assert_eq!(
+            params["date_ms"],
+            json!(parse_as_of("2026-12-24T16:00:00").unwrap())
+        );
+        let dragon = capabilities::find("a-share/special-data/dragon-tiger-list").unwrap();
+        let request = req(
+            "special_data",
+            Some("a-share/special-data/dragon-tiger-list"),
+        );
+        let params = params_for(dragon, &request, as_of_ms);
+        assert_eq!(params["date"], json!("2026-12-25"));
+        let anomaly = capabilities::find("news/anomaly/analysis").unwrap();
+        let mut request = req("news", Some("news/anomaly/analysis"));
+        request.symbols.clear();
+        let params = params_for(anomaly, &request, as_of_ms);
+        assert_eq!(params["end_date"], json!("2026-12-25"));
+        assert_eq!(params["begin_date"], json!("2026-12-20"));
+        // as_of 恰好是 UTC 16:00:00（北京零点）时，as_of_date 仍是 UTC 日期。
+        let boundary = parse_as_of("2026-12-25T16:00:00").unwrap();
+        let params = params_for(anomaly, &request, boundary);
+        assert_eq!(params["end_date"], json!("2026-12-25"));
+    }
+
+    #[test]
+    fn cross_sectional_event_time_is_utc_even_at_beijing_midnight() {
+        let as_of_ms = parse_as_of("2026-12-25T16:00:00").unwrap();
+        let cap = capabilities::find("a-share/special-data/hot-stock-list").unwrap();
+        let data =
+            json!({"item": [{"thscode": "002583.SZ", "name": "海能达", "rank": 1, "heat": "100"}]});
+        let rows = rows_for(cap, &[], &data, as_of_ms).unwrap();
+        assert_eq!(rows[0].event_time, "2026-12-25T16:00:00");
     }
 }

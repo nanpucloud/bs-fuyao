@@ -3,6 +3,25 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.8.0] - 2026-12-29
+
+### 变更
+
+- 日期参数口径统一为 `as_of` 的 UTC 日期前缀（与铂书 `as_of[:10]` 及其他插件一致）：
+  `as_of_date` 不再受 `format_ms` 的“上海零点特判”影响（此前 as_of 恰为 UTC 16:00:00 时会跳成北京日期）；
+  `window_start_date`/`window_end_date` 改按 UTC 日期计算；`date_ms`（涨停池/跌停池/炸板池）改用新来源
+  `as_of_day_ms`（该 UTC 日期的上海零点毫秒戳），不再传 as_of 瞬时值。
+- 横截面行（`time=as_of`）的 `event_time` 改为纯 UTC 格式，不再在 as_of 恰为北京零点时输出名义日期。
+- 补标 7 个仅当前快照端点 `current_only`：`fund/portfolio/industry-allocation`、`fund/diagnostics/detail`、
+  `a-share/ipo/calendar-list`、`hk-share/ipo/calendar-list`、`hk-share/ipo/issue-detail`、`fund/offerings/list`、
+  `a-share/special-data/abnormal-monitor-list`（共 28 个）。
+- `current_only` 校验从“time 必须是 as_of”改为“无日期范围参数”（`abnormal-monitor-list` 的 time 是 `start_date_ms`）。
+
+### 回归
+
+- `date_params_use_utc_date_prefix`、`cross_sectional_event_time_is_utc_even_at_beijing_midnight`、
+  `current_only_capabilities_have_no_date_scope`。
+
 ## [0.7.0] - 2026-12-29
 
 ### 新增

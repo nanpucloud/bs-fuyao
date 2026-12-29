@@ -719,7 +719,8 @@
     "subscription_code",
     "ticker"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "a-share/prices/historical",
@@ -885,7 +886,8 @@
     "monitor_label",
     "name"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "a-share/special-data/anomaly-analysis-list",
@@ -1326,7 +1328,7 @@
   "params": [
    {
     "name": "date_ms",
-    "source": "as_of_ms"
+    "source": "as_of_day_ms"
    },
    {
     "name": "page",
@@ -1373,7 +1375,7 @@
   "params": [
    {
     "name": "date_ms",
-    "source": "as_of_ms"
+    "source": "as_of_day_ms"
    },
    {
     "name": "page",
@@ -1440,7 +1442,7 @@
   "params": [
    {
     "name": "date_ms",
-    "source": "as_of_ms"
+    "source": "as_of_day_ms"
    },
    {
     "name": "page",
@@ -1829,7 +1831,8 @@
     "resilience",
     "ticker"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "@fund/etf-flow/net-inflow-historical",
@@ -2309,7 +2312,8 @@
    "text_fields": [
     "ticker"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "fund/performance/drawdowns",
@@ -2679,7 +2683,8 @@
     "industry_name",
     "report_period"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "fund/portfolio/stock-history",
@@ -3592,7 +3597,8 @@
     "issue_price_text",
     "name"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "hk-share/ipo/issue-detail",
@@ -3620,7 +3626,8 @@
     "currency",
     "issue_price_range"
    ]
-  }
+  },
+  "current_only": true
  },
  {
   "id": "meta/tickers/list",
