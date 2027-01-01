@@ -28,8 +28,9 @@
         "forward",
         "backward"
       ],
-      "description": "日线复权口径，默认不复权",
-      "title": "复权口径"
+      "description": "日线复权口径，默认前复权（铂书统一约定 D-70）",
+      "title": "复权口径",
+      "default": "forward"
     },
     "min_interval_ms": {
       "type": "integer",

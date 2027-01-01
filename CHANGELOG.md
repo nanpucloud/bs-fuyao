@@ -3,6 +3,14 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.13.0] - 2027-01-01
+
+### 变更
+
+- K 线复权口径统一为前复权（铂书约定 D-70）：`adjust` 默认由 `none` 改为 `forward`
+  （`a-share/prices/historical` 与 `a-share/prices/historical-batch`；仍可传 `none`/`backward`）。
+- 两能力每行 `text_fields.adjust` 标注实际复权口径；`config.schema.json` 默认值与描述同步。
+
 ## [0.12.0] - 2027-01-01
 
 ### 修复

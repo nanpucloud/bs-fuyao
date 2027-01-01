@@ -36,7 +36,7 @@ HTTP 连接池与 15 QPS 闸跨请求复用。
     "base_url": "https://fuyao.aicubes.cn",
     "api_key_env": "BOSHU_FUYAO_API_KEY",
     "lookback_days": 5,
-    "adjust": "none",
+    "adjust": "forward",
     "min_interval_ms": 66,
     "backoff_ms": 1000,
     "params": {}
@@ -77,7 +77,7 @@ HTTP 连接池与 15 QPS 闸跨请求复用。
 - 全市场快照一次取：`a-share/prices/snapshot` 省略 `symbols`、`params.limit=6000`（`offset=0`），
   实测约 1.2 秒返回全市场 5,580 行；不传 `limit` 时按文档默认 100 分页。
 - `a-share/prices/historical-batch` 的 `interval` 默认 `1d`，可用 `config.params.interval` 改为 `1w`/`1mo`。
-- `adjust` 默认 `none`（不复权；文档上游默认 `forward`，需要前复权请显式传 `adjust=forward`）。
+- `adjust` 默认 `forward`（前复权，铂书统一约定 D-70）；可传 `none`/`backward`；K 线行 `text_fields.adjust` 标注实际口径。
 - 限流与重试（对齐官方 CLI）：`code=4001` 按 `message` 区分——`rate_limited` 退避重试、`daily_limited` 停止自动重试；
   HTTP 429/502/503/504 可重试；有 `Retry-After` 头（秒或 HTTP 日期，上限 30 秒）时按它等待，否则指数退避
   （`backoff_ms` 默认 1000，1s/2s/4s，上限 8 秒，含 ±20% 抖动），最多 3 次尝试；`code=4040`（dump 未就绪）、

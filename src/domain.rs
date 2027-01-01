@@ -14,6 +14,8 @@ use crate::client::{FuyaoClient, DEFAULT_BACKOFF_MS, DEFAULT_BASE, DEFAULT_MIN_I
 
 pub const DEFAULT_API_KEY_ENV: &str = "BOSHU_FUYAO_API_KEY";
 pub const DEFAULT_LOOKBACK_DAYS: i64 = 5;
+/// 铂书统一约定（D-70）：K 线默认前复权。
+pub const DEFAULT_ADJUST: &str = "forward";
 
 /// 引擎稳定错误码；内核 compiled 泳道按码分派，不解析消息。
 #[derive(Debug, Error)]
@@ -212,6 +214,7 @@ pub async fn run(input: &str) -> Result<RunOutcome, EngineError> {
         validate_chunk(capability, chunk, &result.data)?;
         rows.extend(rows_for(capability, chunk, &result.data, as_of_ms)?);
     }
+    inject_adjust_label(capability, &req, &mut rows);
     rows.sort_by(|a, b| a.event_time.cmp(&b.event_time));
     Ok(RunOutcome { rows, notice: None })
 }
@@ -348,6 +351,28 @@ async fn run_dump(
         .take(controls.limit)
         .collect();
     Ok(RunOutcome { rows, notice: None })
+}
+
+/// 口径标注（D-70 / PLG-15）：有 `adjust` 参数的 K 线能力，每行 `text_fields.adjust` 写入实际口径。
+fn inject_adjust_label(capability: &Capability, req: &Request, rows: &mut [Row]) {
+    if !capability
+        .params
+        .iter()
+        .any(|param| param.source == "adjust")
+    {
+        return;
+    }
+    let label = req
+        .config
+        .adjust
+        .as_deref()
+        .unwrap_or(DEFAULT_ADJUST)
+        .to_string();
+    for row in rows {
+        row.text_fields
+            .get_or_insert_with(BTreeMap::new)
+            .insert("adjust".to_string(), label.clone());
+    }
 }
 
 /// 单只能力恰好 1 个标的；批量能力允许任意数量（按单片上限自动拆片）；横截面端点不限。
@@ -631,7 +656,11 @@ fn params_for_symbols(
             "window_end_date" => Some(json!(end_date)),
             "window_start_compact" => Some(json!(start_date.replace('-', ""))),
             "window_end_compact" => Some(json!(end_date.replace('-', ""))),
-            "adjust" => Some(json!(req.config.adjust.as_deref().unwrap_or("none"))),
+            "adjust" => Some(json!(req
+                .config
+                .adjust
+                .as_deref()
+                .unwrap_or(DEFAULT_ADJUST))),
             source if source.starts_with("const:") => Some(json!(&source[6..])),
             source if source.starts_with("config.") => config_source(&source[7..], &req.config),
             _ => None,
@@ -2051,6 +2080,36 @@ mod tests {
         let request = req("fund", Some("fund/quota/list"));
         let params = params_for(list, &request, as_of_ms);
         assert_eq!(params["tab"], json!("[\"remen\"]"));
+    }
+
+    #[test]
+    fn kline_defaults_to_forward_adjust_and_labels_rows() {
+        let cap = capabilities::find("a-share/prices/historical").unwrap();
+        let as_of_ms = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let mut request = req("daily", Some("a-share/prices/historical"));
+        request.symbols = vec!["600519.SH".to_string()];
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["adjust"], json!("forward"));
+        let mut rows = vec![Row {
+            symbol: "600519.SH".to_string(),
+            value: 1.0,
+            event_time: "2026-12-24T00:00:00".to_string(),
+            fields: None,
+            text_fields: None,
+        }];
+        inject_adjust_label(cap, &request, &mut rows);
+        assert_eq!(
+            rows[0].text_fields.as_ref().unwrap().get("adjust").unwrap(),
+            "forward"
+        );
+        request.config.adjust = Some("none".to_string());
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["adjust"], json!("none"));
+        inject_adjust_label(cap, &request, &mut rows);
+        assert_eq!(
+            rows[0].text_fields.as_ref().unwrap().get("adjust").unwrap(),
+            "none"
+        );
     }
 
     #[test]
