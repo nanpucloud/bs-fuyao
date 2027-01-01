@@ -3,6 +3,27 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.12.0] - 2027-01-01
+
+### 修复
+
+- `a-share/special-data/dragon-tiger-stock-institution`：`range_days` 默认由 `30` 改为不发送（文档：只能 `1` 或 `3`，
+  省略返回 1 日榜与 3 日榜两类记录；此前默认发 30 被上游拒为 `1002 range_days must be 1 or 3`）。
+- `fund/quota/summary`：`tab` 默认由 `["remen"]`（不在该端点枚举内，上游静默返回空）改为 `["nazhi100"]`。
+
+### 变更
+
+- 重试对齐官方 CLI：可重试 HTTP 状态扩为 `429/502/503/504`；遵守 `Retry-After` 响应头（秒或 HTTP 日期，上限 30 秒）；
+  退避改为指数（默认 `backoff_ms=1000`：1s/2s/4s，上限 8 秒，含 ±20% 抖动）；4xx 非 JSON 响应不再重试。
+- 已知错误码中文提示：`code=4040`（dump 数据尚未就绪）、`code=2004`（当前凭据未获该能力授权）。
+
+### 测试
+
+- 新增 `dragon_tiger_institution_omits_range_days_by_default`、`fund_quota_summary_default_tab_is_valid_enum`、
+  `retry_after_parses_seconds_and_caps`、`retry_after_parses_http_date`、`known_error_codes_get_hints`、
+  `http_502_retries_then_succeeds`、`retry_after_header_is_honored_then_succeeds`、
+  `dump_not_ready_code_gets_friendly_message`。
+
 ## [0.11.0] - 2027-01-01
 
 ### 新增

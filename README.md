@@ -38,7 +38,7 @@ HTTP 连接池与 15 QPS 闸跨请求复用。
     "lookback_days": 5,
     "adjust": "none",
     "min_interval_ms": 66,
-    "backoff_ms": 500,
+    "backoff_ms": 1000,
     "params": {}
   }
 }
@@ -78,7 +78,12 @@ HTTP 连接池与 15 QPS 闸跨请求复用。
   实测约 1.2 秒返回全市场 5,580 行；不传 `limit` 时按文档默认 100 分页。
 - `a-share/prices/historical-batch` 的 `interval` 默认 `1d`，可用 `config.params.interval` 改为 `1w`/`1mo`。
 - `adjust` 默认 `none`（不复权；文档上游默认 `forward`，需要前复权请显式传 `adjust=forward`）。
-- 限流：`code=4001` 按 `message` 区分——`rate_limited` 退避重试（最多 3 次），`daily_limited` 停止自动重试并返回明确提示。
+- 限流与重试（对齐官方 CLI）：`code=4001` 按 `message` 区分——`rate_limited` 退避重试、`daily_limited` 停止自动重试；
+  HTTP 429/502/503/504 可重试；有 `Retry-After` 头（秒或 HTTP 日期，上限 30 秒）时按它等待，否则指数退避
+  （`backoff_ms` 默认 1000，1s/2s/4s，上限 8 秒，含 ±20% 抖动），最多 3 次尝试；`code=4040`（dump 未就绪）、
+  `code=2004`（凭据未获授权）返回中文提示。
+- `a-share/special-data/dragon-tiger-stock-institution` 默认不传 `range_days`（上游返回 1 日榜与 3 日榜两类记录），
+  需要时用 `config.params.range_days=1|3`；`fund/quota/summary` 默认 `tab=["nazhi100"]`（文档示例值）。
 - 全市场数据导出（dump）：
   - `a-share/prices/dump-daily-k-10d`（近 10 交易日全市场日 K，约 1MB Parquet）、
     `a-share/corporate-actions/dump-adjustment-factors`（全市场复权因子，约 0.3MB Parquet）：

@@ -2021,6 +2021,39 @@ mod tests {
     }
 
     #[test]
+    fn dragon_tiger_institution_omits_range_days_by_default() {
+        let cap =
+            capabilities::find("a-share/special-data/dragon-tiger-stock-institution").unwrap();
+        let as_of_ms = parse_as_of("2026-10-12T15:00:00").unwrap();
+        let mut request = req(
+            "special_data",
+            Some("a-share/special-data/dragon-tiger-stock-institution"),
+        );
+        request.symbols = vec!["301052.SZ".to_string()];
+        let params = params_for(cap, &request, as_of_ms);
+        assert!(
+            !params.as_object().unwrap().contains_key("range_days"),
+            "默认不应发送 range_days：{params}"
+        );
+        request.params = Some(json!({"range_days": 3}).as_object().cloned().unwrap());
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["range_days"], json!(3));
+    }
+
+    #[test]
+    fn fund_quota_summary_default_tab_is_valid_enum() {
+        let cap = capabilities::find("fund/quota/summary").unwrap();
+        let as_of_ms = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let request = req("fund", Some("fund/quota/summary"));
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["tab"], json!("[\"nazhi100\"]"));
+        let list = capabilities::find("fund/quota/list").unwrap();
+        let request = req("fund", Some("fund/quota/list"));
+        let params = params_for(list, &request, as_of_ms);
+        assert_eq!(params["tab"], json!("[\"remen\"]"));
+    }
+
+    #[test]
     fn cross_sectional_event_time_is_utc_even_at_beijing_midnight() {
         let as_of_ms = parse_as_of("2026-12-25T16:00:00").unwrap();
         let cap = capabilities::find("a-share/special-data/hot-stock-list").unwrap();

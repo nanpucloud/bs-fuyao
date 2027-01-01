@@ -1207,7 +1207,7 @@
    },
    {
     "name": "range_days",
-    "source": "config.range_days|30"
+    "source": "config.range_days|"
    }
   ],
   "rows": {
@@ -2848,7 +2848,7 @@
   "params": [
    {
     "name": "tab",
-    "source": "config.tab|[\"remen\"]"
+    "source": "config.tab|[\"nazhi100\"]"
    }
   ],
   "rows": {

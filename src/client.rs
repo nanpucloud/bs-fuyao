@@ -2,21 +2,27 @@
 //!
 //! 移植自 protocol-fuyao（Apache-2.0，见 NOTICE）。与参考实现的差异：
 //! - 限速闸改为进程级共享（参考实现也是进程级 static；多客户端/测试共享同一节奏）；
-//! - 退避与最小间隔可配，默认值与原实现一致（500ms 递增、1/15s）。
+//! - 退避与最小间隔可配，默认值与原实现一致（1s 起指数退避、1/15s）。
 //! - HTTP 连接池进程级共享：常驻进程复用 TLS 连接，批量分片并发时共用同一个池；
-//! - 限速闸并发安全：每个调用先「占一个时间槽」再睡，并发分片不会扎堆越过 15 QPS。
+//! - 限速闸并发安全：每个调用先「占一个时间槽」再睡，并发分片不会扎堆越过 15 QPS；
+//! - 重试对齐官方 CLI：可重试 HTTP 状态 429/502/503/504、遵守 `Retry-After` 头、
+//!   指数退避（默认 1s/2s，上限 8s，含 ±20% 抖动），最多 3 次尝试。
 
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
+use chrono::DateTime;
 use serde::Serialize;
 use serde_json::Value;
 
 pub const DEFAULT_BASE: &str = "https://fuyao.aicubes.cn";
 pub const DEFAULT_MIN_INTERVAL_MS: u64 = 1000 / 15;
-pub const DEFAULT_BACKOFF_MS: u64 = 500;
+pub const DEFAULT_BACKOFF_MS: u64 = 1000;
 const RETRYABLE_CODES: &[i64] = &[4001, 5001, 5002, 5003];
+const RETRYABLE_HTTP_STATUSES: &[u16] = &[429, 502, 503, 504];
 const MAX_ATTEMPTS: usize = 3;
+const MAX_BACKOFF_MS: u64 = 8_000;
+const MAX_RETRY_AFTER_MS: u64 = 30_000;
 
 /// 一次调用完整信封的结果；`ok=false` 时 `code`/`message`/`http_status` 尽量带回。
 #[derive(Debug, Serialize)]
@@ -84,6 +90,11 @@ impl FuyaoClient {
             match req.send().await {
                 Ok(resp) => {
                     let status = resp.status().as_u16();
+                    let retry_after = parse_retry_after(
+                        resp.headers()
+                            .get("retry-after")
+                            .and_then(|v| v.to_str().ok()),
+                    );
                     if status == 429 {
                         // 429 也读响应体：message=daily_limited 表示日限额已满，文档要求停止自动重试。
                         let text = resp.text().await.unwrap_or_default();
@@ -98,21 +109,36 @@ impl FuyaoClient {
                         }
                         last_err = Some((Some(429), "HTTP 429 rate limited".to_string()));
                         if self.retryable_attempt(attempt) {
-                            self.sleep_backoff(attempt).await;
+                            self.sleep_backoff(attempt, retry_after).await;
                             continue;
                         }
                         return failure(Some(4001), "HTTP 429 rate limited".to_string(), Some(429));
+                    }
+                    if RETRYABLE_HTTP_STATUSES.contains(&status) {
+                        // 502/503/504：上游暂时不可用，有界退避重试（遵守 Retry-After）。
+                        let _ = resp.text().await;
+                        let message = format!("HTTP {status} 上游服务不可用");
+                        last_err = Some((Some(status), message.clone()));
+                        if self.retryable_attempt(attempt) {
+                            self.sleep_backoff(attempt, retry_after).await;
+                            continue;
+                        }
+                        return failure(None, message, Some(status));
                     }
                     let text = resp.text().await.unwrap_or_default();
                     let envelope: Value = match serde_json::from_str(&text) {
                         Ok(v) => v,
                         Err(e) => {
-                            last_err = Some((Some(status), format!("响应不是 JSON: {e}")));
-                            if self.retryable_attempt(attempt) {
-                                self.sleep_backoff(attempt).await;
-                                continue;
+                            let message = format!("响应不是 JSON: {e}");
+                            // 2xx 的非 JSON 视为传输异常可重试；4xx 的非 JSON 不重试。
+                            if status < 400 {
+                                last_err = Some((Some(status), message.clone()));
+                                if self.retryable_attempt(attempt) {
+                                    self.sleep_backoff(attempt, retry_after).await;
+                                    continue;
+                                }
                             }
-                            return failure(None, format!("响应不是 JSON: {e}"), Some(status));
+                            return failure(None, message, Some(status));
                         }
                     };
                     let code = envelope.get("code").and_then(Value::as_i64).unwrap_or(0);
@@ -134,17 +160,18 @@ impl FuyaoClient {
                             http_status: Some(status),
                         };
                     }
-                    let message = envelope
+                    let raw_message = envelope
                         .get("message")
                         .and_then(Value::as_str)
                         .unwrap_or("上游返回非零 code")
                         .to_string();
+                    let message = upstream_message(code, &raw_message);
                     // 4001 的两种语义（文档）：rate_limited 退避重试；daily_limited 停止自动重试。
-                    if code == 4001 && is_daily_limited(&message) {
+                    if code == 4001 && is_daily_limited(&raw_message) {
                         return failure(Some(4001), daily_limited_message(), Some(status));
                     }
                     if RETRYABLE_CODES.contains(&code) && self.retryable_attempt(attempt) {
-                        self.sleep_backoff(attempt).await;
+                        self.sleep_backoff(attempt, retry_after).await;
                         continue;
                     }
                     return failure(Some(code), message, Some(status));
@@ -152,7 +179,7 @@ impl FuyaoClient {
                 Err(e) => {
                     last_err = Some((None, format!("{}: {e}", type_name(&e))));
                     if self.retryable_attempt(attempt) {
-                        self.sleep_backoff(attempt).await;
+                        self.sleep_backoff(attempt, None).await;
                         continue;
                     }
                 }
@@ -183,9 +210,19 @@ impl FuyaoClient {
         attempt + 1 < MAX_ATTEMPTS
     }
 
-    async fn sleep_backoff(&self, attempt: usize) {
-        let factor = (attempt as u32) + 1;
-        tokio::time::sleep(self.backoff * factor).await;
+    /// 退避：有 `Retry-After` 时按它等；否则按 `backoff × 2^attempt`（上限 8 秒）+ ±20% 抖动。
+    async fn sleep_backoff(&self, attempt: usize, retry_after: Option<Duration>) {
+        let delay = match retry_after {
+            Some(delay) => delay,
+            None => {
+                let base = self.backoff.as_millis() as u64;
+                let scaled = base
+                    .saturating_mul(1u64 << attempt.min(10))
+                    .min(MAX_BACKOFF_MS);
+                Duration::from_millis(with_jitter(scaled))
+            }
+        };
+        tokio::time::sleep(delay).await;
     }
 
     /// 进程级闸：先占下一个可用时间槽（上次槽位 + 最小间隔）再睡到该槽。
@@ -210,6 +247,45 @@ impl FuyaoClient {
 /// 上游 `code=4001` 的 message 是否表示日限额已满（文档：`daily_limited` 应停止自动重试）。
 fn is_daily_limited(message: &str) -> bool {
     message.to_ascii_lowercase().contains("daily_limited")
+}
+
+/// 解析 `Retry-After` 头：秒数或 HTTP 日期（RFC 2822），上限 30 秒。
+fn parse_retry_after(value: Option<&str>) -> Option<Duration> {
+    let text = value?.trim();
+    if text.is_empty() {
+        return None;
+    }
+    if let Ok(seconds) = text.parse::<u64>() {
+        return Some(Duration::from_millis(
+            seconds.saturating_mul(1000).min(MAX_RETRY_AFTER_MS),
+        ));
+    }
+    let target = DateTime::parse_from_rfc2822(text).ok()?;
+    let now_ms = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .ok()?
+        .as_millis() as i64;
+    let wait_ms = (target.timestamp_millis() - now_ms).max(0) as u64;
+    Some(Duration::from_millis(wait_ms.min(MAX_RETRY_AFTER_MS)))
+}
+
+/// 指数退避加 0~20% 抖动（避免多客户端同时重试的惊群效应）。
+fn with_jitter(ms: u64) -> u64 {
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.subsec_nanos())
+        .unwrap_or(0);
+    let frac = (nanos % 1000) as u64;
+    ms + ms * 20 * frac / 100 / 1000
+}
+
+/// 上游错误文案补充：给已知错误码加中文提示，其余原样返回。
+fn upstream_message(code: i64, message: &str) -> String {
+    match code {
+        4040 => format!("dump 数据尚未就绪（4040），请稍后再试：{message}"),
+        2004 => format!("当前凭据未获该能力授权（2004），请确认 API Key 权限：{message}"),
+        _ => message.to_string(),
+    }
 }
 
 fn daily_limited_message() -> String {
@@ -290,5 +366,45 @@ mod tests {
     fn path_normalization() {
         assert_eq!(normalize_path("api/x"), "/api/x");
         assert_eq!(normalize_path("/api/x"), "/api/x");
+    }
+
+    #[test]
+    fn retry_after_parses_seconds_and_caps() {
+        assert_eq!(
+            parse_retry_after(Some("2")),
+            Some(Duration::from_millis(2000))
+        );
+        assert_eq!(
+            parse_retry_after(Some("120")),
+            Some(Duration::from_millis(MAX_RETRY_AFTER_MS))
+        );
+        assert_eq!(parse_retry_after(Some("")), None);
+        assert_eq!(parse_retry_after(None), None);
+        assert_eq!(parse_retry_after(Some("not-a-date")), None);
+    }
+
+    #[test]
+    fn retry_after_parses_http_date() {
+        let now = SystemTime::now();
+        let future = now + Duration::from_secs(10);
+        let dt: DateTime<chrono::Utc> = DateTime::from(future);
+        let text = dt.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+        let parsed = parse_retry_after(Some(&text)).expect("应解析 HTTP 日期");
+        assert!(
+            parsed >= Duration::from_secs(8) && parsed <= Duration::from_secs(10),
+            "应约 10 秒，实际 {parsed:?}"
+        );
+        // 过去的时间按 0 处理。
+        assert_eq!(
+            parse_retry_after(Some("Wed, 21 Oct 2015 07:28:00 GMT")),
+            Some(Duration::from_millis(0))
+        );
+    }
+
+    #[test]
+    fn known_error_codes_get_hints() {
+        assert!(upstream_message(4040, "not ready").contains("dump 数据尚未就绪"));
+        assert!(upstream_message(2004, "denied").contains("当前凭据未获该能力授权"));
+        assert_eq!(upstream_message(1001, "缺少参数"), "缺少参数");
     }
 }

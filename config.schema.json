@@ -40,7 +40,7 @@
     "backoff_ms": {
       "type": "integer",
       "minimum": 0,
-      "description": "重试退避基数（毫秒），默认 500",
+      "description": "重试退避基数（毫秒），默认 1000（指数退避，上限 8 秒，含 ±20% 抖动；有 Retry-After 头时按它等）",
       "title": "重试退避（毫秒）"
     },
     "params": {

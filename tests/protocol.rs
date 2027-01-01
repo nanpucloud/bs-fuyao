@@ -749,3 +749,63 @@ async fn rate_limited_4001_retries_then_succeeds() {
     assert_eq!(code, 0, "{value}");
     assert_eq!(value["rows"][0]["value"], 7.0);
 }
+
+#[tokio::test]
+async fn http_502_retries_then_succeeds() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_502", "test-key");
+    let first = http_status(502, "bad gateway");
+    let second = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [{"date_ms": 1_796_972_400_000_i64, "close_price": 7.0}]},
+    }));
+    let mock = Mock::start(vec![first, second]);
+    let out = request(&mock.base_url, "BS_FUYAO_TEST_KEY_502", json!({}));
+    let (value, code) = handle(&out).await;
+    assert_eq!(mock.count(), 2);
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["rows"][0]["value"], 7.0);
+}
+
+#[tokio::test]
+async fn retry_after_header_is_honored_then_succeeds() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_RETRY_AFTER", "test-key");
+    let first = format!(
+        "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 0\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        r#"{"code":4001,"message":"rate_limited"}"#.len(),
+        r#"{"code":4001,"message":"rate_limited"}"#
+    );
+    let second = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [{"date_ms": 1_796_972_400_000_i64, "close_price": 8.0}]},
+    }));
+    let mock = Mock::start(vec![first, second]);
+    let out = request(&mock.base_url, "BS_FUYAO_TEST_KEY_RETRY_AFTER", json!({}));
+    let (value, code) = handle(&out).await;
+    assert_eq!(mock.count(), 2);
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["rows"][0]["value"], 8.0);
+}
+
+#[tokio::test]
+async fn dump_not_ready_code_gets_friendly_message() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_DUMP4040", "test-key");
+    let body = http_ok(&json!({"code": 4040, "message": "dump not ready", "data": null}));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_DUMP4040",
+        json!({
+            "domain": "daily",
+            "capability": "a-share/prices/dump-daily-k-10d",
+            "symbols": [],
+            "as_of": today_as_of(),
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    assert_eq!(code, 1);
+    let message = value["error"]["message"].as_str().unwrap_or("");
+    assert!(message.contains("dump 数据尚未就绪"), "{message}");
+    mock.finish();
+}
