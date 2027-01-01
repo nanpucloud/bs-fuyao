@@ -11,7 +11,8 @@
 | 能力注册表（`src/capabilities.json`，fuyao 全部 130 个 GET 端点） | 已实现，见 `docs/能力映射-v1.md` |
 | 铂书 14 个数据域（六域 + B117 八域） | 已实现，每域有默认能力 |
 | 公开数据端点（111 个） | 已实现：参数映射 + 行映射（`value` + `fields`） |
-| `meta` 检索 / `dump` 下载（6 个） | 已登记，调用返回 `fuyao.capability_pending`，待独立 action |
+| 全市场数据导出 dump（3 个） | 已实现：默认返回下载链接；近 10 交易日日 K 与复权因子支持 `params.download=true` 下载并解析成行 |
+| `meta` 检索（2 个） | 已实现 |
 | 同花顺客户端专属端点（13 个） | 只登记不请求，调用返回 `fuyao.capability_not_public` |
 | 被铂书直接装载 | **可用**（B72 编译型泳道，仅官方档；签名需官方私钥） |
 
@@ -78,6 +79,14 @@ HTTP 连接池与 15 QPS 闸跨请求复用。
 - `a-share/prices/historical-batch` 的 `interval` 默认 `1d`，可用 `config.params.interval` 改为 `1w`/`1mo`。
 - `adjust` 默认 `none`（不复权；文档上游默认 `forward`，需要前复权请显式传 `adjust=forward`）。
 - 限流：`code=4001` 按 `message` 区分——`rate_limited` 退避重试（最多 3 次），`daily_limited` 停止自动重试并返回明确提示。
+- 全市场数据导出（dump）：
+  - `a-share/prices/dump-daily-k-10d`（近 10 交易日全市场日 K，约 1MB Parquet）、
+    `a-share/corporate-actions/dump-adjustment-factors`（全市场复权因子，约 0.3MB Parquet）：
+    默认返回下载链接行；传 `params.download=true` 时下载并解析成数据行（`symbols` 可过滤，
+    `params.limit` 默认 1000、最大 100000，`params.offset` 分页，按 `as_of` 做 PIT）。
+  - `a-share/prices/dump-daily-k`（10 年全量约 184MB）：仅返回下载链接；`params.download=true` 返回
+    `fuyao.dump_too_large`。
+  - 3 个能力归属铂书数据域（前两个 `daily`，复权因子 `corporate_action`），铂书可按域调用。
 - PIT：只返回 `event_time <= as_of` 的行，`as_of` 按 UTC 解释，上游北京墙钟的事件时点折算为 UTC。
 - 横截面数据（涨停池、热榜、龙虎榜、快照）按内核 D-47 把 `event_time` 设为请求的 `as_of`。
 - 日期型参数取 `as_of` 的 UTC 日期前缀（与铂书其他插件一致）；交易日毫秒戳（`date_ms`）取该日的上海零点；

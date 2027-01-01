@@ -1,6 +1,6 @@
 [package]
 name = "bs-fuyao-engine"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 rust-version = "1.82"
 description = "铂书 扶摇（fuyao）数据源引擎：JSON stdin/stdout，compiled 插件泳道"
@@ -15,6 +15,13 @@ thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 # 常驻进程用 jemalloc：大结果释放后空闲页归还系统，降低常驻内存。
 tikv-jemallocator = "0.6"
+# 全市场 dump Parquet 下载解析（arrow/parquet 55）。
+arrow-array = "55"
+bytes = "1"
+parquet = { version = "55", default-features = false, features = ["arrow", "snap", "zstd"] }
+
+[dev-dependencies]
+arrow-schema = "55"
 
 [profile.release]
 strip = true

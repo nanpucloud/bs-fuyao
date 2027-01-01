@@ -1,6 +1,6 @@
 {
     "id": "bs-fuyao-source",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "api": "1",
     "abi": "compiled",
     "mode": "resident",
@@ -87,6 +87,14 @@
             {
                 "id": "a-share/prices/snapshot",
                 "label": "a-share/prices/snapshot"
+            },
+            {
+                "id": "a-share/prices/dump-daily-k-10d",
+                "label": "a-share/prices/dump-daily-k-10d"
+            },
+            {
+                "id": "a-share/prices/dump-daily-k",
+                "label": "a-share/prices/dump-daily-k"
             }
         ],
         "fundamental": [
@@ -127,6 +135,10 @@
             {
                 "id": "a-share/corporate-actions/adjustment-factors",
                 "label": "a-share/corporate-actions/adjustment-factors"
+            },
+            {
+                "id": "a-share/corporate-actions/dump-adjustment-factors",
+                "label": "a-share/corporate-actions/dump-adjustment-factors"
             }
         ],
         "index": [

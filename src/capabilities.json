@@ -1593,9 +1593,9 @@
   "current_only": true
  },
  {
-  "id": "dump/market-dumps/adjustment-factors/download-url",
+  "id": "a-share/corporate-actions/dump-adjustment-factors",
   "endpoint": "/api/dump/market-dumps/adjustment-factors/download-url",
-  "domain": "dump",
+  "domain": "corporate_action",
   "status": "implemented",
   "params": [],
   "rows": {
@@ -1613,9 +1613,9 @@
   "current_only": true
  },
  {
-  "id": "dump/market-dumps/daily-k-10d/download-url",
+  "id": "a-share/prices/dump-daily-k-10d",
   "endpoint": "/api/dump/market-dumps/daily-k-10d/download-url",
-  "domain": "dump",
+  "domain": "daily",
   "status": "implemented",
   "params": [],
   "rows": {
@@ -1633,9 +1633,9 @@
   "current_only": true
  },
  {
-  "id": "dump/market-dumps/daily-k/download-url",
+  "id": "a-share/prices/dump-daily-k",
   "endpoint": "/api/dump/market-dumps/daily-k/download-url",
-  "domain": "dump",
+  "domain": "daily",
   "status": "implemented",
   "params": [],
   "rows": {

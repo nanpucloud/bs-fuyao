@@ -3,6 +3,7 @@
 pub mod capabilities;
 pub mod client;
 pub mod domain;
+pub mod dump;
 
 use serde_json::{json, Value};
 

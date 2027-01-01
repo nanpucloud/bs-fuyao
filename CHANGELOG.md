@@ -3,6 +3,24 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.11.0] - 2027-01-01
+
+### 新增
+
+- 全市场数据导出（dump）落数据：`a-share/prices/dump-daily-k-10d`（近 10 交易日全市场日 K，约 1MB Parquet）
+  与 `a-share/corporate-actions/dump-adjustment-factors`（全市场复权因子，约 0.3MB Parquet）支持
+  `params.download=true` 下载并解析成铂书规范行；支持 `symbols` 过滤、`params.limit`（默认 1000，最大 100000）
+  与 `params.offset` 分页、按 `as_of` 做 PIT。不传 `download` 时仍返回下载链接行。
+- 3 个 dump 能力从非数据域 `dump` 迁到铂书数据域：`a-share/prices/dump-daily-k`（10 年全量，仅链接）、
+  `a-share/prices/dump-daily-k-10d`、`a-share/corporate-actions/dump-adjustment-factors`；
+  `manifest.data_capabilities` 同步登记，铂书可按 `daily` / `corporate_action` 调用。
+- 10 年全量 `dump-daily-k`（约 184MB）不支持插件内下载：`params.download=true` 返回 `fuyao.dump_too_large`。
+- 新增稳定错误码 `fuyao.dump_too_large`、`fuyao.dump_failed`。
+
+### 测试
+
+- 新增 `tests/dump.rs`：符号过滤、分页、复权因子 PIT 过滤、10 年全量拒绝下载。
+
 ## [0.10.0] - 2027-01-01
 
 ### 新增

@@ -568,8 +568,8 @@ async fn market_dump_download_url_returns_single_row() {
         &mock.base_url,
         "BS_FUYAO_TEST_KEY_DUMP",
         json!({
-            "domain": "dump",
-            "capability": "dump/market-dumps/daily-k/download-url",
+            "domain": "daily",
+            "capability": "a-share/prices/dump-daily-k",
             "symbols": ["daily-k"],
             "as_of": today_as_of(),
         }),

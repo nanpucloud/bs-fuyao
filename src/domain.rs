@@ -52,6 +52,10 @@ pub enum EngineError {
     ChunkFailed(String),
     #[error("分片返回了未请求的标的（能力 {0}）")]
     ChunkMismatch(String),
+    #[error("dump 文件过大：{0}")]
+    DumpTooLarge(String),
+    #[error("dump 下载或解析失败：{0}")]
+    DumpFailed(String),
 }
 
 impl EngineError {
@@ -72,6 +76,8 @@ impl EngineError {
             Self::Upstream { .. } => "fuyao.upstream",
             Self::ChunkFailed(_) => "fuyao.chunk_failed",
             Self::ChunkMismatch(_) => "fuyao.chunk_mismatch",
+            Self::DumpTooLarge(_) => "fuyao.dump_too_large",
+            Self::DumpFailed(_) => "fuyao.dump_failed",
         }
     }
 }
@@ -172,6 +178,9 @@ pub async fn run(input: &str) -> Result<RunOutcome, EngineError> {
         .as_deref()
         .unwrap_or(DEFAULT_BASE)
         .to_string();
+    if is_dump_download(capability) {
+        return run_dump(capability, &req, &client, &base, &api_key, as_of_ms).await;
+    }
     let chunks = split_symbols(capability, &req.symbols);
     let concurrency = concurrency_of(&req);
     let ctx = ChunkCtx {
@@ -204,6 +213,140 @@ pub async fn run(input: &str) -> Result<RunOutcome, EngineError> {
         rows.extend(rows_for(capability, chunk, &result.data, as_of_ms)?);
     }
     rows.sort_by(|a, b| a.event_time.cmp(&b.event_time));
+    Ok(RunOutcome { rows, notice: None })
+}
+
+/// dump 下载链接能力：端点固定 `/api/dump/market-dumps/<kind>/download-url`。
+fn is_dump_download(capability: &Capability) -> bool {
+    capability.endpoint.starts_with("/api/dump/")
+}
+
+/// dump 端点名（`/api/dump/market-dumps/<kind>/download-url` → `<kind>`）。
+fn dump_kind(endpoint: &str) -> Option<&str> {
+    endpoint
+        .strip_prefix("/api/dump/market-dumps/")?
+        .strip_suffix("/download-url")
+        .filter(|kind| !kind.is_empty())
+}
+
+/// dump 下载模式的控制参数：`download` 开关、`limit`/`offset` 分页。
+struct DumpControls {
+    download: bool,
+    limit: usize,
+    offset: usize,
+}
+
+fn value_as_u64(value: &Value) -> Option<u64> {
+    match value {
+        Value::Number(n) => n.as_u64(),
+        Value::String(s) => s.trim().parse::<u64>().ok(),
+        _ => None,
+    }
+}
+
+fn dump_controls(req: &Request) -> DumpControls {
+    let raw = |key: &str| -> Option<Value> {
+        req.params
+            .as_ref()
+            .and_then(|map| map.get(key))
+            .or_else(|| req.config.params.as_ref().and_then(|map| map.get(key)))
+            .cloned()
+    };
+    let download = match raw("download") {
+        Some(Value::Bool(b)) => b,
+        Some(Value::String(s)) => matches!(
+            s.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        ),
+        Some(Value::Number(n)) => n.as_i64() != Some(0),
+        _ => false,
+    };
+    let limit = raw("limit")
+        .as_ref()
+        .and_then(value_as_u64)
+        .map(|v| v.clamp(1, crate::dump::MAX_DUMP_LIMIT as u64) as usize)
+        .unwrap_or(crate::dump::DEFAULT_DUMP_LIMIT);
+    let offset = raw("offset").as_ref().and_then(value_as_u64).unwrap_or(0) as usize;
+    DumpControls {
+        download,
+        limit,
+        offset,
+    }
+}
+
+/// dump 能力执行：默认返回下载链接行；`params.download=true` 时下载 Parquet 并解析成数据行
+/// （仅 `daily-k-10d` 与 `adjustment-factors`，10 年全量 `daily-k` 返回明确错误）。
+async fn run_dump(
+    capability: &Capability,
+    req: &Request,
+    client: &FuyaoClient,
+    base: &str,
+    api_key: &str,
+    as_of_ms: i64,
+) -> Result<RunOutcome, EngineError> {
+    let controls = dump_controls(req);
+    let kind = dump_kind(&capability.endpoint)
+        .ok_or_else(|| EngineError::DumpFailed("无法识别 dump 类型".to_string()))?;
+    if controls.download && kind == "daily-k" {
+        return Err(EngineError::DumpTooLarge(
+            "10 年全量日 K dump 约 184MB，插件内不下载；请不传 download 取下载链接，或改用 dump-daily-k-10d（近 10 交易日）".to_string(),
+        ));
+    }
+    let mut params = params_for_symbols(capability, req, as_of_ms, &[]);
+    if let Some(obj) = params.as_object_mut() {
+        for key in ["download", "limit", "offset"] {
+            obj.remove(key);
+        }
+    }
+    let result = client
+        .get(base, api_key, &capability.endpoint, &params)
+        .await;
+    if !result.ok {
+        return Err(EngineError::Upstream {
+            code: result.code,
+            http: result.http_status,
+            message: result.message.unwrap_or_default(),
+        });
+    }
+    if !controls.download {
+        let rows = rows_for(capability, &req.symbols, &result.data, as_of_ms)?;
+        return Ok(RunOutcome { rows, notice: None });
+    }
+    let url = result
+        .data
+        .get("presigned_url")
+        .and_then(Value::as_str)
+        .filter(|url| !url.trim().is_empty())
+        .ok_or_else(|| EngineError::DumpFailed("上游未返回 presigned_url".to_string()))?;
+    let bytes = client
+        .download(url)
+        .await
+        .map_err(EngineError::DumpFailed)?;
+    if bytes.len() > crate::dump::MAX_DUMP_BYTES {
+        return Err(EngineError::DumpTooLarge(format!(
+            "dump 文件 {} 字节超过插件上限 {}",
+            bytes.len(),
+            crate::dump::MAX_DUMP_BYTES
+        )));
+    }
+    let filter: HashSet<String> = req
+        .symbols
+        .iter()
+        .map(|symbol| symbol.trim().to_string())
+        .filter(|symbol| !symbol.is_empty())
+        .collect();
+    let mut rows =
+        crate::dump::parse_dump(kind, bytes, &filter, as_of_ms).map_err(EngineError::DumpFailed)?;
+    rows.sort_by(|a, b| {
+        a.event_time
+            .cmp(&b.event_time)
+            .then_with(|| a.symbol.cmp(&b.symbol))
+    });
+    let rows = rows
+        .into_iter()
+        .skip(controls.offset)
+        .take(controls.limit)
+        .collect();
     Ok(RunOutcome { rows, notice: None })
 }
 
@@ -896,7 +1039,7 @@ fn shanghai() -> FixedOffset {
     FixedOffset::east_opt(8 * 3600).expect("+08:00 是合法偏移")
 }
 
-fn parse_as_of(raw: &str) -> Result<i64, EngineError> {
+pub(crate) fn parse_as_of(raw: &str) -> Result<i64, EngineError> {
     let naive = NaiveDateTime::parse_from_str(raw.trim(), "%Y-%m-%dT%H:%M:%S")
         .or_else(|_| {
             NaiveDate::parse_from_str(raw.trim(), "%Y-%m-%d")
@@ -906,7 +1049,7 @@ fn parse_as_of(raw: &str) -> Result<i64, EngineError> {
     Ok(Utc.from_utc_datetime(&naive).timestamp_millis())
 }
 
-fn format_ms(ms: i64) -> String {
+pub(crate) fn format_ms(ms: i64) -> String {
     match DateTime::<Utc>::from_timestamp_millis(ms) {
         Some(dt) => {
             let sh = dt.with_timezone(&shanghai());
@@ -1031,8 +1174,7 @@ mod tests {
         let cap = resolve_capability(&req("meta", Some("meta/tickers/search"))).unwrap();
         assert_eq!(cap.status, Status::Implemented);
         assert!(cap.rows.is_some());
-        let cap = resolve_capability(&req("dump", Some("dump/market-dumps/daily-k/download-url")))
-            .unwrap();
+        let cap = resolve_capability(&req("daily", Some("a-share/prices/dump-daily-k"))).unwrap();
         assert_eq!(cap.status, Status::Implemented);
     }
 
@@ -1474,7 +1616,7 @@ mod tests {
     #[test]
     fn market_dump_download_url_rows_carry_presigned_link() {
         let as_of = parse_as_of("2026-12-25T15:00:00").unwrap();
-        let cap = capabilities::find("dump/market-dumps/daily-k/download-url").unwrap();
+        let cap = capabilities::find("a-share/prices/dump-daily-k").unwrap();
         let data = json!({
             "presigned_url": "https://o.thsi.cn/x.parquet?sig=1",
             "presigned_url_expires_at": "2026-12-29T07:36:57+08:00",

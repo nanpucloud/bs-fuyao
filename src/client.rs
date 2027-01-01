@@ -162,6 +162,23 @@ impl FuyaoClient {
         failure(None, msg, status)
     }
 
+    /// 下载预签名链接内容（S3 预签名已鉴权，不带 X-api-key）。
+    pub async fn download(&self, url: &str) -> Result<Vec<u8>, String> {
+        let resp = self
+            .http
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| format!("下载失败：{e}"))?;
+        if !resp.status().is_success() {
+            return Err(format!("下载失败：HTTP {}", resp.status().as_u16()));
+        }
+        resp.bytes()
+            .await
+            .map(|bytes| bytes.to_vec())
+            .map_err(|e| format!("读取下载内容失败：{e}"))
+    }
+
     fn retryable_attempt(&self, attempt: usize) -> bool {
         attempt + 1 < MAX_ATTEMPTS
     }
