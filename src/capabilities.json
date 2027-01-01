@@ -209,7 +209,7 @@
     "ticker"
    ]
   },
-  "max_symbols": 100,
+  "max_symbols": 500,
   "current_only": true
  },
  {
@@ -776,7 +776,7 @@
    },
    {
     "name": "interval",
-    "source": "const:1d"
+    "source": "config.interval|1d"
    },
    {
     "name": "start",
@@ -850,7 +850,8 @@
     "ticker"
    ]
   },
-  "current_only": true
+  "current_only": true,
+  "max_symbols": 500
  },
  {
   "id": "a-share/special-data/abnormal-monitor-list",
@@ -2223,7 +2224,7 @@
   "params": [
    {
     "name": "thscode",
-    "source": "symbol"
+    "source": "symbols"
    }
   ],
   "rows": {
@@ -2248,7 +2249,8 @@
     "ticker"
    ]
   },
-  "current_only": true
+  "current_only": true,
+  "max_symbols": 100
  },
  {
   "id": "fund/news/article-list",

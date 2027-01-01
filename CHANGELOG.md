@@ -3,6 +3,24 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.10.0] - 2027-01-01
+
+### 新增
+
+- `fund/market/snapshot` 支持批量代码（文档：`thscode` 可传逗号分隔 1~100 只 ETF/LOF）：参数由单只改为 `symbols`，`max_symbols=100`，超限自动拆片合并。
+- `a-share/prices/snapshot` 与 `a-share-index/prices/snapshot` 批量代码上限调到 500（实测上游受 GET 请求行 ~8KB 限制：A 股快照 600 只通过、700 只 HTTP 400；指数快照 500 只通过）。
+- `a-share/prices/historical-batch` 的 `interval` 由固定 `1d` 改为可配置（`config.params.interval`，默认 `1d`，支持文档的 `1d`/`1w`/`1mo`）。
+
+### 变更
+
+- 限流口径对齐文档：`code=4001` 按 `message` 区分 `rate_limited`（退避重试）与 `daily_limited`（停止自动重试，返回明确提示）；HTTP 429 也读响应体 message。
+
+### 测试
+
+- 新增 `daily_limited_429_is_not_retried`、`rate_limited_4001_retries_then_succeeds`、
+  `fund_snapshot_accepts_batch_and_splits_at_100`、`snapshot_batch_limits_follow_url_budget`、
+  `historical_batch_interval_defaults_and_overrides`。
+
 ## [0.9.0] - 2027-01-01
 
 ### 新增

@@ -85,6 +85,17 @@ impl FuyaoClient {
                 Ok(resp) => {
                     let status = resp.status().as_u16();
                     if status == 429 {
+                        // 429 也读响应体：message=daily_limited 表示日限额已满，文档要求停止自动重试。
+                        let text = resp.text().await.unwrap_or_default();
+                        let envelope: Option<Value> = serde_json::from_str(&text).ok();
+                        let upstream_msg = envelope
+                            .as_ref()
+                            .and_then(|v| v.get("message"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("");
+                        if is_daily_limited(upstream_msg) {
+                            return failure(Some(4001), daily_limited_message(), Some(429));
+                        }
                         last_err = Some((Some(429), "HTTP 429 rate limited".to_string()));
                         if self.retryable_attempt(attempt) {
                             self.sleep_backoff(attempt).await;
@@ -123,19 +134,20 @@ impl FuyaoClient {
                             http_status: Some(status),
                         };
                     }
+                    let message = envelope
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or("上游返回非零 code")
+                        .to_string();
+                    // 4001 的两种语义（文档）：rate_limited 退避重试；daily_limited 停止自动重试。
+                    if code == 4001 && is_daily_limited(&message) {
+                        return failure(Some(4001), daily_limited_message(), Some(status));
+                    }
                     if RETRYABLE_CODES.contains(&code) && self.retryable_attempt(attempt) {
                         self.sleep_backoff(attempt).await;
                         continue;
                     }
-                    return failure(
-                        Some(code),
-                        envelope
-                            .get("message")
-                            .and_then(Value::as_str)
-                            .unwrap_or("上游返回非零 code")
-                            .to_string(),
-                        Some(status),
-                    );
+                    return failure(Some(code), message, Some(status));
                 }
                 Err(e) => {
                     last_err = Some((None, format!("{}: {e}", type_name(&e))));
@@ -176,6 +188,15 @@ impl FuyaoClient {
             tokio::time::sleep(wait).await;
         }
     }
+}
+
+/// 上游 `code=4001` 的 message 是否表示日限额已满（文档：`daily_limited` 应停止自动重试）。
+fn is_daily_limited(message: &str) -> bool {
+    message.to_ascii_lowercase().contains("daily_limited")
+}
+
+fn daily_limited_message() -> String {
+    "上游日限额已用完（daily_limited），请明日再试，不要自动重试".to_string()
 }
 
 fn failure(code: Option<i64>, message: String, http_status: Option<u16>) -> CallResult {

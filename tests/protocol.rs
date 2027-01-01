@@ -715,3 +715,37 @@ async fn chunk_mismatch_is_rejected() {
     assert_eq!(code, 1);
     assert_eq!(value["error"]["code"], "fuyao.chunk_mismatch");
 }
+
+#[tokio::test]
+async fn daily_limited_429_is_not_retried() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_DAILY_LIMIT", "test-key");
+    let body = http_status(429, r#"{"code":4001,"message":"daily_limited"}"#);
+    let mock = Mock::start(vec![body]);
+    let out = request(&mock.base_url, "BS_FUYAO_TEST_KEY_DAILY_LIMIT", json!({}));
+    let (value, code) = handle(&out).await;
+    assert_eq!(code, 1);
+    assert_eq!(value["error"]["code"], "fuyao.upstream");
+    assert!(value["error"]["message"]
+        .as_str()
+        .unwrap_or("")
+        .contains("daily_limited"));
+    assert_eq!(mock.count(), 1, "daily_limited 不应重试");
+    mock.finish();
+}
+
+#[tokio::test]
+async fn rate_limited_4001_retries_then_succeeds() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_RL4001", "test-key");
+    let first = http_ok(&json!({"code": 4001, "message": "rate_limited", "data": null}));
+    let second = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [{"date_ms": 1_796_972_400_000_i64, "close_price": 7.0}]},
+    }));
+    let mock = Mock::start(vec![first, second]);
+    let out = request(&mock.base_url, "BS_FUYAO_TEST_KEY_RL4001", json!({}));
+    let (value, code) = handle(&out).await;
+    assert_eq!(mock.count(), 2);
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["rows"][0]["value"], 7.0);
+}

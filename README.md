@@ -71,6 +71,13 @@ HTTP 连接池与 15 QPS 闸跨请求复用。
 - 单码端点恰好 1 个标的；批量端点 1 个起，超过单片上限（默认 10，能力可单独标注）时
   自动按上限拆片、并发取数（`params.concurrency`，默认 8，范围 1..=16）、按原分片顺序合并；
   每片校验返回组标的都属于该片请求的标的；无标的参数的横截面端点忽略 `symbols`。
+- 批量上限：历史 K 线/财务三表 10（上游硬限制）；`fund/market/snapshot` 100；
+  `a-share/prices/snapshot` 与 `a-share-index/prices/snapshot` 500（上游受 GET 请求行约 8KB 限制）。
+- 全市场快照一次取：`a-share/prices/snapshot` 省略 `symbols`、`params.limit=6000`（`offset=0`），
+  实测约 1.2 秒返回全市场 5,580 行；不传 `limit` 时按文档默认 100 分页。
+- `a-share/prices/historical-batch` 的 `interval` 默认 `1d`，可用 `config.params.interval` 改为 `1w`/`1mo`。
+- `adjust` 默认 `none`（不复权；文档上游默认 `forward`，需要前复权请显式传 `adjust=forward`）。
+- 限流：`code=4001` 按 `message` 区分——`rate_limited` 退避重试（最多 3 次），`daily_limited` 停止自动重试并返回明确提示。
 - PIT：只返回 `event_time <= as_of` 的行，`as_of` 按 UTC 解释，上游北京墙钟的事件时点折算为 UTC。
 - 横截面数据（涨停池、热榜、龙虎榜、快照）按内核 D-47 把 `event_time` 设为请求的 `as_of`。
 - 日期型参数取 `as_of` 的 UTC 日期前缀（与铂书其他插件一致）；交易日毫秒戳（`date_ms`）取该日的上海零点；

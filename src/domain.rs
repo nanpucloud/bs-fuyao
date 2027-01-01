@@ -467,14 +467,17 @@ fn params_for_symbols(
             .params
             .iter()
             .any(|p| p.source == "symbols_optional");
+    // 二选一契约只在同时声明 symbol_optional 与 symbols_optional 时成立；
+    // 只声明其中一个的能力（如快照只有 symbols_optional、异动只有 symbol_optional）有值就发。
     let single_only = !either_or || count == 1;
+    let batch_only = !either_or || count > 1;
     let mut params = Map::new();
     for param in &capability.params {
         let value = match param.source.as_str() {
             "symbol" => Some(json!(symbol)),
             "symbol_optional" => (!symbol.is_empty() && single_only).then(|| json!(symbol)),
             "symbols" => Some(json!(symbols)),
-            "symbols_optional" => (!symbols.is_empty() && !single_only).then(|| json!(symbols)),
+            "symbols_optional" => (!symbols.is_empty() && batch_only).then(|| json!(symbols)),
             "as_of_ms" => Some(json!(as_of_ms)),
             "as_of_day_ms" => Some(json!(as_of_day_ms)),
             "as_of_date" => Some(json!(as_of_date)),
@@ -1822,6 +1825,57 @@ mod tests {
             validate_chunk(cap, &chunk, &wrong),
             Err(EngineError::ChunkMismatch(_))
         ));
+    }
+
+    #[test]
+    fn fund_snapshot_accepts_batch_and_splits_at_100() {
+        let cap = capabilities::find("fund/market/snapshot").unwrap();
+        let two = vec!["510300.SH".to_string(), "161725.SZ".to_string()];
+        assert!(validate_symbols(cap, &two).is_ok());
+        assert_eq!(split_symbols(cap, &two).len(), 1);
+        let many: Vec<String> = (0..150).map(|i| format!("510{i:03}.SH")).collect();
+        let chunks = split_symbols(cap, &many);
+        assert_eq!(chunks.len(), 2);
+        assert_eq!(chunks[0].len(), 100);
+        assert_eq!(chunks[1].len(), 50);
+    }
+
+    #[test]
+    fn snapshot_batch_limits_follow_url_budget() {
+        let a = capabilities::find("a-share/prices/snapshot").unwrap();
+        assert_eq!(a.max_symbols, Some(500));
+        let many: Vec<String> = (0..600).map(|i| format!("600{i:03}.SH")).collect();
+        assert_eq!(split_symbols(a, &many).len(), 2);
+        let idx = capabilities::find("a-share-index/prices/snapshot").unwrap();
+        assert_eq!(idx.max_symbols, Some(500));
+    }
+
+    #[test]
+    fn snapshot_symbols_optional_emits_thscodes() {
+        let cap = capabilities::find("a-share/prices/snapshot").unwrap();
+        let as_of_ms = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let mut request = req("daily", Some("a-share/prices/snapshot"));
+        request.symbols = vec!["600519.SH".to_string(), "000001.SZ".to_string()];
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["thscodes"], json!("600519.SH,000001.SZ"));
+        let one = capabilities::find("a-share/prices/snapshot").unwrap();
+        let mut single = req("daily", Some("a-share/prices/snapshot"));
+        single.symbols = vec!["600519.SH".to_string()];
+        let params = params_for(one, &single, as_of_ms);
+        assert_eq!(params["thscodes"], json!("600519.SH"));
+    }
+
+    #[test]
+    fn historical_batch_interval_defaults_and_overrides() {
+        let cap = capabilities::find("a-share/prices/historical-batch").unwrap();
+        let as_of_ms = parse_as_of("2026-12-25T15:00:00").unwrap();
+        let mut request = req("daily", Some("a-share/prices/historical-batch"));
+        request.symbols = vec!["600519.SH".to_string()];
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["interval"], json!("1d"));
+        request.params = Some(json!({"interval": "1w"}).as_object().cloned().unwrap());
+        let params = params_for(cap, &request, as_of_ms);
+        assert_eq!(params["interval"], json!("1w"));
     }
 
     #[test]
