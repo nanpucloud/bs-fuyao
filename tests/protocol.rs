@@ -650,3 +650,68 @@ async fn dragon_tiger_list_emits_hot_money_second_group() {
         .unwrap_or_default()
         .contains("002045.SZ"));
 }
+
+#[tokio::test]
+async fn batch_over_chunk_limit_splits_and_merges() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_SPLIT", "test-key");
+    let symbols: Vec<String> = (0..12).map(|i| format!("{i:06}.SZ")).collect();
+    let body_for = |codes: &[String]| -> String {
+        let groups: Vec<Value> = codes
+            .iter()
+            .map(|code| {
+                json!({
+                    "thscode": code,
+                    "timestamp": 1,
+                    "item": [{"date_ms": 1_796_832_000_000_i64, "close_price": 10.5}],
+                })
+            })
+            .collect();
+        http_ok(&json!({"code": 0, "data": {"item": groups}}))
+    };
+    let mock = Mock::start(vec![body_for(&symbols[..10]), body_for(&symbols[10..])]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_SPLIT",
+        json!({
+            "capability": "a-share/prices/historical-batch",
+            "symbols": symbols,
+            "params": {"concurrency": 1},
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    mock.finish();
+    assert_eq!(code, 0, "{value}");
+    let rows = value["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 12);
+    for symbol in &symbols {
+        assert!(
+            rows.iter().any(|row| row["symbol"] == *symbol),
+            "缺标的 {symbol}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn chunk_mismatch_is_rejected() {
+    std::env::set_var("BS_FUYAO_TEST_KEY_MISMATCH", "test-key");
+    let body = http_ok(&json!({
+        "code": 0,
+        "data": {"item": [
+            {"thscode": "000001.SZ", "timestamp": 1,
+             "item": [{"date_ms": 1_796_832_000_000_i64, "close_price": 1.0}]}
+        ]},
+    }));
+    let mock = Mock::start(vec![body]);
+    let out = request(
+        &mock.base_url,
+        "BS_FUYAO_TEST_KEY_MISMATCH",
+        json!({
+            "capability": "a-share/prices/historical-batch",
+            "symbols": ["600519.SH"],
+        }),
+    );
+    let (value, code) = handle(&out).await;
+    mock.finish();
+    assert_eq!(code, 1);
+    assert_eq!(value["error"]["code"], "fuyao.chunk_mismatch");
+}

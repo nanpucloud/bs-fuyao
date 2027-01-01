@@ -17,7 +17,10 @@
 
 ## 协议
 
-stdin 一个 JSON 对象，stdout 一个 JSON 对象。
+一次性模式：stdin 一个 JSON 对象，stdout 一个 JSON 对象。
+常驻模式（`mode: "resident"`，`protocol: "boshu-plugin-rpc-v2"`）：按行收发
+`{id, action, payload}` / `{id, result|error}`，`action` 支持 `boot`/`read`；进程内
+HTTP 连接池与 15 QPS 闸跨请求复用。
 
 请求：
 
@@ -60,11 +63,14 @@ stdin 一个 JSON 对象，stdout 一个 JSON 对象。
 稳定错误码：`fuyao.invalid_payload`、`fuyao.invalid_action`、`fuyao.invalid_as_of`、
 `fuyao.domain_unsupported`、`fuyao.capability_unknown`、`fuyao.capability_pending`、
 `fuyao.capability_not_public`、`fuyao.capability_domain_mismatch`、`fuyao.capability_mapping`、
-`fuyao.symbol_count`、`fuyao.missing_api_key`、`fuyao.missing_param`、`fuyao.upstream`。
+`fuyao.symbol_count`、`fuyao.missing_api_key`、`fuyao.missing_param`、`fuyao.upstream`、
+`fuyao.chunk_failed`、`fuyao.chunk_mismatch`。
 
 约定：
 
-- 单码端点恰好 1 个标的；批量端点 1..=10 个（`thscodes`）；无标的参数的横截面端点忽略 `symbols`。
+- 单码端点恰好 1 个标的；批量端点 1 个起，超过单片上限（默认 10，能力可单独标注）时
+  自动按上限拆片、并发取数（`params.concurrency`，默认 8，范围 1..=16）、按原分片顺序合并；
+  每片校验返回组标的都属于该片请求的标的；无标的参数的横截面端点忽略 `symbols`。
 - PIT：只返回 `event_time <= as_of` 的行，`as_of` 按 UTC 解释，上游北京墙钟的事件时点折算为 UTC。
 - 横截面数据（涨停池、热榜、龙虎榜、快照）按内核 D-47 把 `event_time` 设为请求的 `as_of`。
 - 日期型参数取 `as_of` 的 UTC 日期前缀（与铂书其他插件一致）；交易日毫秒戳（`date_ms`）取该日的上海零点；

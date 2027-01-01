@@ -2,7 +2,7 @@
 //!
 //! 能力表在 `capabilities.rs`；本模块负责把请求解析到能力、构造参数、抽取行。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
 use serde::Deserialize;
@@ -48,6 +48,10 @@ pub enum EngineError {
         http: Option<u16>,
         message: String,
     },
+    #[error("分片请求失败：{0}")]
+    ChunkFailed(String),
+    #[error("分片返回了未请求的标的（能力 {0}）")]
+    ChunkMismatch(String),
 }
 
 impl EngineError {
@@ -66,6 +70,8 @@ impl EngineError {
             Self::MissingApiKey(_) => "fuyao.missing_api_key",
             Self::MissingParam(_) => "fuyao.missing_param",
             Self::Upstream { .. } => "fuyao.upstream",
+            Self::ChunkFailed(_) => "fuyao.chunk_failed",
+            Self::ChunkMismatch(_) => "fuyao.chunk_mismatch",
         }
     }
 }
@@ -160,22 +166,158 @@ pub async fn run(input: &str) -> Result<RunOutcome, EngineError> {
             .unwrap_or(DEFAULT_MIN_INTERVAL_MS),
         req.config.backoff_ms.unwrap_or(DEFAULT_BACKOFF_MS),
     );
-    let base = req.config.base_url.as_deref().unwrap_or(DEFAULT_BASE);
-    let params = params_for(capability, &req, as_of_ms);
-    require_params(capability, &params)?;
-    let result = client
-        .get(base, &api_key, &capability.endpoint, &params)
-        .await;
-    if !result.ok {
-        return Err(EngineError::Upstream {
-            code: result.code,
-            http: result.http_status,
-            message: result.message.unwrap_or_default(),
-        });
+    let base = req
+        .config
+        .base_url
+        .as_deref()
+        .unwrap_or(DEFAULT_BASE)
+        .to_string();
+    let chunks = split_symbols(capability, &req.symbols);
+    let concurrency = concurrency_of(&req);
+    let ctx = ChunkCtx {
+        client: &client,
+        base: &base,
+        api_key: &api_key,
+        capability,
+        req: &req,
+        as_of_ms,
+    };
+    let calls = if chunks.len() <= 1 || concurrency <= 1 {
+        let mut calls = Vec::with_capacity(chunks.len());
+        for chunk in &chunks {
+            calls.push(fetch_chunk(&ctx, chunk).await?);
+        }
+        calls
+    } else {
+        fetch_chunks_parallel(&ctx, &chunks, concurrency).await?
+    };
+    let mut rows = Vec::new();
+    for (chunk, result) in chunks.iter().zip(calls.iter()) {
+        if !result.ok {
+            return Err(EngineError::Upstream {
+                code: result.code,
+                http: result.http_status,
+                message: result.message.clone().unwrap_or_default(),
+            });
+        }
+        validate_chunk(capability, chunk, &result.data)?;
+        rows.extend(rows_for(capability, chunk, &result.data, as_of_ms)?);
     }
-    let mut rows = rows_for(capability, &req.symbols, &result.data, as_of_ms)?;
     rows.sort_by(|a, b| a.event_time.cmp(&b.event_time));
     Ok(RunOutcome { rows, notice: None })
+}
+
+/// 单只能力恰好 1 个标的；批量能力允许任意数量（按单片上限自动拆片）；横截面端点不限。
+fn split_symbols(capability: &Capability, symbols: &[String]) -> Vec<Vec<String>> {
+    if symbols.is_empty() {
+        return vec![Vec::new()];
+    }
+    let max = capability.max_symbols.unwrap_or(10).max(1);
+    if symbols.len() <= max {
+        return vec![symbols.to_vec()];
+    }
+    symbols.chunks(max).map(|chunk| chunk.to_vec()).collect()
+}
+
+/// 分片并发数：`params.concurrency`（请求 params 优先于 config.params），默认 8，夹在 1..=16。
+fn concurrency_of(req: &Request) -> usize {
+    let raw = req
+        .params
+        .as_ref()
+        .and_then(|map| map.get("concurrency"))
+        .or_else(|| {
+            req.config
+                .params
+                .as_ref()
+                .and_then(|map| map.get("concurrency"))
+        })
+        .and_then(Value::as_u64)
+        .unwrap_or(8);
+    raw.clamp(1, 16) as usize
+}
+
+/// 一次请求的分片取数上下文（客户端、地址、密钥、能力、请求、时点）。
+struct ChunkCtx<'a> {
+    client: &'a FuyaoClient,
+    base: &'a str,
+    api_key: &'a str,
+    capability: &'a Capability,
+    req: &'a Request,
+    as_of_ms: i64,
+}
+
+/// 单个分片：构造参数、校验必填、发一次 GET。
+async fn fetch_chunk(
+    ctx: &ChunkCtx<'_>,
+    chunk: &[String],
+) -> Result<crate::client::CallResult, EngineError> {
+    let params = params_for_symbols(ctx.capability, ctx.req, ctx.as_of_ms, chunk);
+    require_params(ctx.capability, &params)?;
+    Ok(ctx
+        .client
+        .get(ctx.base, ctx.api_key, &ctx.capability.endpoint, &params)
+        .await)
+}
+
+/// 分片并行：按并发数分批起 tokio 任务，结果按原分片顺序回填（顺序确定）。
+async fn fetch_chunks_parallel(
+    ctx: &ChunkCtx<'_>,
+    chunks: &[Vec<String>],
+    concurrency: usize,
+) -> Result<Vec<crate::client::CallResult>, EngineError> {
+    let mut slots: Vec<Option<crate::client::CallResult>> =
+        (0..chunks.len()).map(|_| None).collect();
+    for window in (0..chunks.len()).collect::<Vec<_>>().chunks(concurrency) {
+        let mut set = tokio::task::JoinSet::new();
+        for &index in window {
+            let chunk = chunks[index].clone();
+            let params = params_for_symbols(ctx.capability, ctx.req, ctx.as_of_ms, &chunk);
+            require_params(ctx.capability, &params)?;
+            let client = ctx.client.clone();
+            let base = ctx.base.to_string();
+            let api_key = ctx.api_key.to_string();
+            let path = ctx.capability.endpoint.to_string();
+            set.spawn(async move {
+                let result = client.get(&base, &api_key, &path, &params).await;
+                (index, result)
+            });
+        }
+        while let Some(joined) = set.join_next().await {
+            let (index, result) = joined.map_err(|e| EngineError::ChunkFailed(e.to_string()))?;
+            slots[index] = Some(result);
+        }
+    }
+    Ok(slots
+        .into_iter()
+        .map(|slot| slot.expect("并行分片每个槽位都已回填"))
+        .collect())
+}
+
+/// 分片返回的批量组标的必须都属于该分片请求的标的，防上游串码/串包。
+fn validate_chunk(
+    capability: &Capability,
+    chunk: &[String],
+    data: &Value,
+) -> Result<(), EngineError> {
+    let Some(spec) = capability.rows.as_ref() else {
+        return Ok(());
+    };
+    if spec.kind != "batch" {
+        return Ok(());
+    }
+    let allowed: HashSet<&str> = chunk.iter().map(String::as_str).collect();
+    for group in array(data, "item") {
+        let symbol = group
+            .get("thscode")
+            .or_else(|| group.get("ticker"))
+            .and_then(Value::as_str);
+        if let Some(symbol) = symbol {
+            if !allowed.contains(symbol) {
+                return Err(EngineError::ChunkMismatch(capability.id.clone()));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn now_ms() -> i64 {
@@ -277,15 +419,11 @@ fn parse_domain(raw: &str) -> Result<CapabilityDomain, EngineError> {
     }
 }
 
-/// 单码端点要求恰好 1 个标的；批量端点 1..=10；无标的参数的横截面端点不限。
+/// 单码端点要求恰好 1 个标的；批量端点 1..=N（超过单片上限时由 `split_symbols` 拆片）；
+/// 无标的参数的横截面端点不限。
 fn validate_symbols(capability: &Capability, symbols: &[String]) -> Result<(), EngineError> {
     let single = capability.params.iter().any(|p| p.source == "symbol");
     let batch = capability.params.iter().any(|p| p.source == "symbols");
-    let optional_batch = capability
-        .params
-        .iter()
-        .any(|p| p.source == "symbols_optional");
-    let max = capability.max_symbols.unwrap_or(10);
     if single && symbols.len() != 1 {
         return Err(EngineError::SymbolCount(
             capability.domain.label(),
@@ -293,24 +431,23 @@ fn validate_symbols(capability: &Capability, symbols: &[String]) -> Result<(), E
             symbols.len(),
         ));
     }
-    if batch && (symbols.is_empty() || symbols.len() > max) {
+    if batch && symbols.is_empty() {
         return Err(EngineError::SymbolCount(
             capability.domain.label(),
-            format!("1 到 {max}"),
-            symbols.len(),
-        ));
-    }
-    if optional_batch && symbols.len() > max {
-        return Err(EngineError::SymbolCount(
-            capability.domain.label(),
-            format!("0 到 {max}"),
+            "至少 1".to_string(),
             symbols.len(),
         ));
     }
     Ok(())
 }
 
-fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
+/// 单个分片的参数构造：标的列表取该分片的 `symbols`。
+fn params_for_symbols(
+    capability: &Capability,
+    req: &Request,
+    as_of_ms: i64,
+    symbols: &[String],
+) -> Value {
     let (start_ms, end_ms, start_date, end_date) = window(
         as_of_ms,
         req.config.lookback_days.unwrap_or(DEFAULT_LOOKBACK_DAYS),
@@ -318,8 +455,9 @@ fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
     // 日期口径与铂书/其他插件一致：取 as_of 的 UTC 日期前缀（不是北京自然日）。
     let as_of_date = utc_date(as_of_ms);
     let as_of_day_ms = shanghai_day_ms(as_of_ms);
-    let symbol = req.symbols.first().cloned().unwrap_or_default();
-    let symbols = req.symbols.join(",");
+    let count = symbols.len();
+    let symbol = symbols.first().cloned().unwrap_or_default();
+    let symbols = symbols.join(",");
     // 二选一契约（thscode / thscodes）：单只走单值参数，多只走批量参数，避免上游 1004。
     let either_or = capability
         .params
@@ -329,7 +467,7 @@ fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
             .params
             .iter()
             .any(|p| p.source == "symbols_optional");
-    let single_only = !either_or || req.symbols.len() == 1;
+    let single_only = !either_or || count == 1;
     let mut params = Map::new();
     for param in &capability.params {
         let value = match param.source.as_str() {
@@ -367,6 +505,12 @@ fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
         }
     }
     Value::Object(params)
+}
+
+/// 整请求参数构造（单测/旧调用面用）：等价于用全部 `req.symbols` 构造一个分片。
+#[cfg(test)]
+fn params_for(capability: &Capability, req: &Request, as_of_ms: i64) -> Value {
+    params_for_symbols(capability, req, as_of_ms, &req.symbols)
 }
 
 fn config_source(spec: &str, config: &Config) -> Option<Value> {
@@ -1356,15 +1500,20 @@ mod tests {
         assert!(validate_symbols(auction, &hundred).is_ok());
         let mut too_many = hundred.clone();
         too_many.push("000001.SZ".to_string());
-        assert!(validate_symbols(auction, &too_many).is_err());
+        // 超过单片上限不再报错：按能力上限拆片（100 + 1）。
+        assert!(validate_symbols(auction, &too_many).is_ok());
+        let chunks = split_symbols(auction, &too_many);
+        assert_eq!(chunks.len(), 2);
+        assert_eq!(chunks[0].len(), 100);
+        assert_eq!(chunks[1].len(), 1);
         let anomaly = capabilities::find("a-share/special-data/anomaly-analysis-stock").unwrap();
         let fifty: Vec<String> = (0..50).map(|i| format!("{i:06}.SZ")).collect();
-        assert!(validate_symbols(anomaly, &fifty).is_ok());
-        assert!(validate_symbols(anomaly, &hundred).is_err());
+        assert_eq!(split_symbols(anomaly, &fifty).len(), 1);
+        assert_eq!(split_symbols(anomaly, &hundred).len(), 2);
         let drawdowns = capabilities::find("fund/performance/drawdowns").unwrap();
         assert!(validate_symbols(drawdowns, &[]).is_ok());
-        assert!(validate_symbols(drawdowns, &hundred[..20]).is_ok());
-        assert!(validate_symbols(drawdowns, &hundred[..21]).is_err());
+        assert_eq!(split_symbols(drawdowns, &hundred[..20]).len(), 1);
+        assert_eq!(split_symbols(drawdowns, &hundred[..21]).len(), 2);
     }
 
     #[test]
@@ -1620,6 +1769,59 @@ mod tests {
         let boundary = parse_as_of("2026-12-25T16:00:00").unwrap();
         let params = params_for(anomaly, &request, boundary);
         assert_eq!(params["end_date"], json!("2026-12-25"));
+    }
+
+    #[test]
+    fn split_symbols_auto_chunks_over_limit() {
+        let batch = capabilities::find("a-share/prices/historical-batch").unwrap();
+        let small: Vec<String> = (0..5).map(|i| format!("60000{i}.SH")).collect();
+        assert_eq!(split_symbols(batch, &small).len(), 1);
+        let big: Vec<String> = (0..23).map(|i| format!("6000{i:02}.SH")).collect();
+        let chunks = split_symbols(batch, &big);
+        assert_eq!(chunks.len(), 3);
+        assert_eq!(chunks[0].len(), 10);
+        assert_eq!(chunks[1].len(), 10);
+        assert_eq!(chunks[2].len(), 3);
+        let none = capabilities::find("a-share/special-data/limit-up-pool").unwrap();
+        assert_eq!(split_symbols(none, &[]), vec![Vec::<String>::new()]);
+    }
+
+    #[test]
+    fn validate_symbols_allows_batch_over_limit() {
+        let batch = capabilities::find("a-share/prices/historical-batch").unwrap();
+        let many: Vec<String> = (0..101).map(|i| format!("600{i:03}.SH")).collect();
+        assert!(validate_symbols(batch, &many).is_ok());
+        assert!(validate_symbols(batch, &[]).is_err());
+    }
+
+    #[test]
+    fn concurrency_defaults_and_clamps() {
+        let mut request = req("daily", None);
+        assert_eq!(concurrency_of(&request), 8);
+        request.params = Some(json!({"concurrency": 64}).as_object().cloned().unwrap());
+        assert_eq!(concurrency_of(&request), 16);
+        request.params = Some(json!({"concurrency": 0}).as_object().cloned().unwrap());
+        assert_eq!(concurrency_of(&request), 1);
+        request.params = None;
+        request.config.params = Some(json!({"concurrency": 3}).as_object().cloned().unwrap());
+        assert_eq!(concurrency_of(&request), 3);
+    }
+
+    #[test]
+    fn validate_chunk_rejects_unrequested_symbol() {
+        let cap = capabilities::find("a-share/prices/historical-batch").unwrap();
+        let chunk = vec!["600519.SH".to_string()];
+        let data = json!({"item": [
+            {"thscode": "600519.SH", "item": [{"date_ms": 1_796_832_000_000_i64, "close_price": 1.0}]}
+        ]});
+        assert!(validate_chunk(cap, &chunk, &data).is_ok());
+        let wrong = json!({"item": [
+            {"thscode": "000001.SZ", "item": [{"date_ms": 1_796_832_000_000_i64, "close_price": 1.0}]}
+        ]});
+        assert!(matches!(
+            validate_chunk(cap, &chunk, &wrong),
+            Err(EngineError::ChunkMismatch(_))
+        ));
     }
 
     #[test]

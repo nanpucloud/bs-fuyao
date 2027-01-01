@@ -1,10 +1,12 @@
-//! 扶摇 HTTP 引擎：GET + `X-api-key` + 两步信封 + 15 QPS 串行闸 + 可重试错误码退避。
+//! 扶摇 HTTP 引擎：GET + `X-api-key` + 两步信封 + 15 QPS 闸 + 可重试错误码退避。
 //!
 //! 移植自 protocol-fuyao（Apache-2.0，见 NOTICE）。与参考实现的差异：
-//! - 限速闸改为每客户端一个（参考实现是进程级 static，多客户端/测试会互相拖慢）；
+//! - 限速闸改为进程级共享（参考实现也是进程级 static；多客户端/测试共享同一节奏）；
 //! - 退避与最小间隔可配，默认值与原实现一致（500ms 递增、1/15s）。
+//! - HTTP 连接池进程级共享：常驻进程复用 TLS 连接，批量分片并发时共用同一个池；
+//! - 限速闸并发安全：每个调用先「占一个时间槽」再睡，并发分片不会扎堆越过 15 QPS。
 
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -26,24 +28,35 @@ pub struct CallResult {
     pub http_status: Option<u16>,
 }
 
+fn shared_http() -> reqwest::Client {
+    static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+    HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(25))
+            .build()
+            .expect("fuyao HTTP 客户端构建失败（结构性依赖）")
+    })
+    .clone()
+}
+
+fn shared_last() -> &'static Mutex<Option<Instant>> {
+    static LAST: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
+    LAST.get_or_init(|| Mutex::new(None))
+}
+
+#[derive(Clone)]
 pub struct FuyaoClient {
     http: reqwest::Client,
     min_interval: Duration,
     backoff: Duration,
-    last: Mutex<Option<Instant>>,
 }
 
 impl FuyaoClient {
     pub fn new(min_interval_ms: u64, backoff_ms: u64) -> Self {
-        let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(25))
-            .build()
-            .expect("fuyao HTTP 客户端构建失败（结构性依赖）");
         Self {
-            http,
+            http: shared_http(),
             min_interval: Duration::from_millis(min_interval_ms),
             backoff: Duration::from_millis(backoff_ms),
-            last: Mutex::new(None),
         }
     }
 
@@ -146,27 +159,21 @@ impl FuyaoClient {
         tokio::time::sleep(self.backoff * factor).await;
     }
 
-    /// 串行闸：距上次调用不足最小间隔则 sleep 补足（默认 1/15 秒）。
+    /// 进程级闸：先占下一个可用时间槽（上次槽位 + 最小间隔）再睡到该槽。
+    /// 并发调用各自拿到互不重叠的槽位，不会扎堆越过 15 QPS。
     async fn rate_limit(&self) {
         let wait = {
-            let mut guard = self.last.lock().unwrap_or_else(|p| p.into_inner());
+            let mut guard = shared_last().lock().unwrap_or_else(|p| p.into_inner());
             let now = Instant::now();
-            let wait = match *guard {
-                Some(last) => {
-                    let elapsed = now.duration_since(last);
-                    if elapsed < self.min_interval {
-                        Some(self.min_interval - elapsed)
-                    } else {
-                        None
-                    }
-                }
-                None => None,
+            let slot = match *guard {
+                Some(last) if last + self.min_interval > now => last + self.min_interval,
+                _ => now,
             };
-            *guard = Some(now);
-            wait
+            *guard = Some(slot);
+            slot.saturating_duration_since(now)
         };
-        if let Some(d) = wait {
-            tokio::time::sleep(d).await;
+        if !wait.is_zero() {
+            tokio::time::sleep(wait).await;
         }
     }
 }

@@ -1,8 +1,10 @@
 {
     "id": "bs-fuyao-source",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "api": "1",
     "abi": "compiled",
+    "mode": "resident",
+    "protocol": "boshu-plugin-rpc-v2",
     "compat": ">=0.200",
     "permissions": [],
     "config_schema": "config.schema.json",

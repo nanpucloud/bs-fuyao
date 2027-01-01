@@ -3,6 +3,26 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本遵循 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。版本策略见 `docs/版本策略-v1.md`。
 
+## [0.9.0] - 2027-01-01
+
+### 新增
+
+- 常驻模式（`mode: "resident"`，`protocol: "boshu-plugin-rpc-v2"`）：按行收发 `{id, action, payload}`，
+  支持 `boot`/`read`；进程内共享 HTTP 连接池（reqwest 连接复用）与 15 QPS 限速闸，跨请求复用 TLS 连接。
+- 批量能力自动拆片：标的数超过单片上限（默认 10，能力可单独标注）时按上限拆片，默认 8 路并发
+  （`params.concurrency`，范围 1..=16），结果按原分片顺序合并；每片校验返回组标的都属于该片请求的标的，
+  防止上游串码/串包（新增稳定错误码 `fuyao.chunk_failed`、`fuyao.chunk_mismatch`）。
+- 接入 jemalloc（Linux gnu），常驻进程大结果释放后空闲页归还系统，降低常驻内存。
+
+### 变更
+
+- 限速闸改为进程级共享并改为「先占时间槽再睡」，并发分片各自拿到互不重叠的槽位，不会扎堆越过 15 QPS。
+
+### 测试
+
+- 新增 `split_symbols_auto_chunks_over_limit`、`validate_symbols_allows_batch_over_limit`、
+  `concurrency_defaults_and_clamps`、`validate_chunk_rejects_unrequested_symbol` 单测。
+
 ## [0.8.0] - 2026-12-29
 
 ### 变更
